@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Конструктор схем гердана</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f4f0e8;
+        color: #1f2320;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        background: #f4f0e8;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+
+      .app-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 28px 32px 22px;
+        border-bottom: 1px solid #d9d0c0;
+        background: #fffaf1;
+      }
+
+      .eyebrow {
+        margin: 0 0 6px;
+        color: #7b5337;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2 {
+        margin: 0;
+        letter-spacing: 0;
+      }
+
+      h1 {
+        font-size: clamp(1.7rem, 4vw, 3rem);
+        line-height: 1.05;
+      }
+
+      h2 {
+        font-size: 1.05rem;
+      }
+
+      .app-shell {
+        display: grid;
+        grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+        grid-template-areas:
+          "controls preview"
+          "legend preview";
+        gap: 18px;
+        padding: 18px;
+      }
+
+      .controls,
+      .preview-panel,
+      .legend-panel {
+        border: 1px solid #d8cebd;
+        border-radius: 8px;
+        background: #fffdf8;
+      }
+
+      .controls {
+        grid-area: controls;
+        display: grid;
+        gap: 16px;
+        align-content: start;
+        padding: 18px;
+      }
+
+      .legend-panel {
+        grid-area: legend;
+        padding: 18px;
+      }
+
+      .preview-panel {
+        grid-area: preview;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .upload-box {
+        display: grid;
+        place-items: center;
+        min-height: 112px;
+        border: 2px dashed #a6825f;
+        border-radius: 8px;
+        background: #fbf5ea;
+        color: #5c3d2a;
+        cursor: pointer;
+        font-weight: 800;
+      }
+
+      .upload-box input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+
+      .control-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      label {
+        display: grid;
+        gap: 6px;
+        color: #51483e;
+        font-size: 0.86rem;
+        font-weight: 700;
+      }
+
+      input,
+      select {
+        width: 100%;
+        min-height: 40px;
+        border: 1px solid #bfb2a0;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #1f2320;
+        padding: 8px 10px;
+      }
+
+      details {
+        border-top: 1px solid #e3d9c8;
+        border-bottom: 1px solid #e3d9c8;
+        padding: 12px 0;
+      }
+
+      summary {
+        margin-bottom: 12px;
+        color: #40372f;
+        cursor: pointer;
+        font-weight: 800;
+      }
+
+      .primary-action,
+      .secondary-action {
+        min-height: 42px;
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 800;
+      }
+
+      .primary-action {
+        min-width: 150px;
+        background: #0f5b58;
+        color: #ffffff;
+        padding: 0 18px;
+      }
+
+      .secondary-action {
+        background: #8f2f35;
+        color: #ffffff;
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.48;
+      }
+
+      .status,
+      #patternMeta {
+        margin: 0;
+        color: #6f675e;
+        font-size: 0.9rem;
+      }
+
+      .preview-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 16px 18px;
+        border-bottom: 1px solid #d8cebd;
+      }
+
+      .zoom-control {
+        width: min(240px, 40vw);
+      }
+
+      .preview-viewport {
+        height: calc(100vh - 170px);
+        min-height: 560px;
+        overflow: auto;
+        background:
+          linear-gradient(90deg, rgba(31, 35, 32, 0.05) 1px, transparent 1px),
+          linear-gradient(rgba(31, 35, 32, 0.05) 1px, transparent 1px),
+          #ebe3d6;
+        background-size: 28px 28px;
+        padding: 24px;
+      }
+
+      #patternCanvas {
+        display: block;
+        background: #fffdf8;
+        border: 1px solid #bdb1a0;
+        border-radius: 6px;
+      }
+
+      .legend-list {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+      }
+
+      .legend-row {
+        display: grid;
+        grid-template-columns: 36px 56px 1fr;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        border-bottom: 1px solid #eee6da;
+        color: #3a332d;
+        font-size: 0.9rem;
+      }
+
+      .swatch {
+        width: 28px;
+        height: 28px;
+        border: 1px solid rgba(0, 0, 0, 0.25);
+        border-radius: 50%;
+      }
+
+      .legend-empty {
+        margin-top: 12px;
+        color: #6f675e;
+      }
+
+      @media (max-width: 920px) {
+        .app-header,
+        .preview-toolbar {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .app-shell {
+          grid-template-columns: 1fr;
+          grid-template-areas:
+            "controls"
+            "preview"
+            "legend";
+        }
+
+        .preview-viewport {
+          height: 70vh;
+        }
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+        }
+
+        .app-header,
+        .controls,
+        .preview-toolbar {
+          display: none;
+        }
+
+        .app-shell {
+          display: block;
+          padding: 0;
+        }
+
+        .preview-panel,
+        .legend-panel {
+          border: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">Інструмент для гердана</p>
+        <h1>Зображення у схему для друку</h1>
+      </div>
+      <button id="downloadPdf" class="primary-action" type="button" disabled>Завантажити PDF</button>
+    </header>
+
+    <main class="app-shell">
+      <section class="controls" aria-label="Налаштування схеми">
+        <label class="upload-box">
+          <input id="imageInput" type="file" accept="image/*">
+          <span>Завантажити зображення</span>
+        </label>
+
+        <div class="control-grid">
+          <label>
+            Ширина у бісеринках
+            <input id="widthInput" type="number" min="8" max="240" value="48">
+          </label>
+          <label>
+            Висота у бісеринках
+            <input id="heightInput" type="number" min="8" max="320" value="72">
+          </label>
+          <label>
+            Кількість кольорів
+            <input id="colorInput" type="number" min="2" max="32" value="8">
+          </label>
+          <label>
+            Бісеринок на грам
+            <input id="beadsPerGramInput" type="number" min="1" max="1000" step="1" value="180">
+          </label>
+        </div>
+
+        <details open>
+          <summary>Геометрія</summary>
+          <div class="control-grid">
+            <label>
+              Зміщення рядів
+              <select id="offsetInput">
+                <option value="none">Немає</option>
+                <option value="odd-half">Непарні ряди на пів бісеринки</option>
+                <option value="even-half">Парні ряди на пів бісеринки</option>
+              </select>
+            </label>
+            <label>
+              Симетрія
+              <select id="symmetryInput">
+                <option value="none">Немає</option>
+                <option value="mirror-x">Дзеркально по горизонталі</option>
+              </select>
+            </label>
+          </div>
+        </details>
+
+        <details>
+          <summary>Розрахувати розмір із см</summary>
+          <div class="control-grid">
+            <label>
+              Цільова ширина (см)
+              <input id="targetWidthCm" type="number" min="0.5" step="0.1" value="10">
+            </label>
+            <label>
+              Цільова довжина (см)
+              <input id="targetHeightCm" type="number" min="0.5" step="0.1" value="35">
+            </label>
+            <label>
+              Ширина бісерини (мм)
+              <input id="beadWidthMm" type="number" min="0.5" step="0.05" value="2.2">
+            </label>
+            <label>
+              Висота бісерини (мм)
+              <input id="beadHeightMm" type="number" min="0.5" step="0.05" value="1.8">
+            </label>
+          </div>
+          <button id="applySizeButton" class="secondary-action" type="button" style="margin-top: 10px; width: 100%;">
+            Застосувати до ширини/висоти у бісеринках
+          </button>
+          <p class="status" style="margin-top: 8px;">
+            Кількість бісерин на см залежить від конкретного бренду та розміру бісеру — значення за замовчуванням орієнтовані на чеський бісер 10/0 (Preciosa), а не є універсальною константою. Змініть відповідно до бісеру, який ви фактично використовуєте.
+          </p>
+        </details>
+
+        <button id="generateButton" class="secondary-action" type="button" disabled>Згенерувати схему</button>
+
+        <p id="status" class="status" role="status">Завантажте зображення, щоб почати.</p>
+      </section>
+
+      <section class="preview-panel" aria-label="Перегляд схеми">
+        <div class="preview-toolbar">
+          <div>
+            <h2>Перегляд схеми</h2>
+            <p id="patternMeta">Схему ще не згенеровано</p>
+          </div>
+          <label class="zoom-control">
+            Масштаб
+            <input id="zoomInput" type="range" min="4" max="24" value="10">
+          </label>
+        </div>
+        <div id="previewViewport" class="preview-viewport">
+          <canvas id="patternCanvas" width="900" height="650"></canvas>
+        </div>
+      </section>
+
+      <section class="legend-panel" aria-label="Легенда кольорів">
+        <h2>Легенда кольорів</h2>
+        <div id="legend" class="legend-empty">Згенеруйте схему, щоб побачити кількість бісеру та грами.</div>
+      </section>
+    </main>
+
+    <script>
+      // ---------- quantization.js ----------
+      function resizeImageToPixels(image, width, height) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = "high";
+        context.drawImage(image, 0, 0, width, height);
+        const data = context.getImageData(0, 0, width, height).data;
+        const pixels = [];
+
+        for (let index = 0; index < data.length; index += 4) {
+          const alpha = data[index + 3] / 255;
+          pixels.push([
+            Math.round(data[index] * alpha + 255 * (1 - alpha)),
+            Math.round(data[index + 1] * alpha + 255 * (1 - alpha)),
+            Math.round(data[index + 2] * alpha + 255 * (1 - alpha)),
+          ]);
+        }
+
+        return pixels;
+      }
+
+      function quantizeMedianCut(pixels, colorCount) {
+        const targetCount = Math.max(2, Math.min(32, Number.parseInt(colorCount, 10) || 8));
+        let boxes = [{ pixels: [...pixels] }];
+
+        while (boxes.length < targetCount) {
+          boxes.sort((a, b) => getRangeScore(b.pixels) - getRangeScore(a.pixels));
+          const box = boxes.shift();
+          if (!box || box.pixels.length <= 1) {
+            break;
+          }
+
+          const channel = getWidestChannel(box.pixels);
+          box.pixels.sort((a, b) => a[channel] - b[channel]);
+          const middle = Math.ceil(box.pixels.length / 2);
+          boxes.push({ pixels: box.pixels.slice(0, middle) });
+          boxes.push({ pixels: box.pixels.slice(middle) });
+        }
+
+        return boxes
+          .filter((box) => box.pixels.length > 0)
+          .map((box, index) => ({
+            id: makeColorId(index),
+            rgb: averageColor(box.pixels),
+          }));
+      }
+
+      function mapPixelsToPalette(pixels, palette) {
+        return pixels.map((pixel) => findClosestPaletteIndex(pixel, palette));
+      }
+
+      function rgbToHex(rgb) {
+        return `#${rgb.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+      }
+
+      function findClosestPaletteIndex(pixel, palette) {
+        let bestIndex = 0;
+        let bestDistance = Number.POSITIVE_INFINITY;
+
+        palette.forEach((color, index) => {
+          const distance = colorDistance(pixel, color.rgb);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestIndex = index;
+          }
+        });
+
+        return bestIndex;
+      }
+
+      function colorDistance(a, b) {
+        const redMean = (a[0] + b[0]) / 2;
+        const red = a[0] - b[0];
+        const green = a[1] - b[1];
+        const blue = a[2] - b[2];
+        return (2 + redMean / 256) * red * red + 4 * green * green + (2 + (255 - redMean) / 256) * blue * blue;
+      }
+
+      function getWidestChannel(pixels) {
+        const ranges = [0, 1, 2].map((channel) => {
+          let min = 255;
+          let max = 0;
+          pixels.forEach((pixel) => {
+            min = Math.min(min, pixel[channel]);
+            max = Math.max(max, pixel[channel]);
+          });
+          return max - min;
+        });
+        return ranges.indexOf(Math.max(...ranges));
+      }
+
+      function getRangeScore(pixels) {
+        return pixels.length * Math.max(...[0, 1, 2].map((channel) => getChannelRange(pixels, channel)));
+      }
+
+      function getChannelRange(pixels, channel) {
+        let min = 255;
+        let max = 0;
+        pixels.forEach((pixel) => {
+          min = Math.min(min, pixel[channel]);
+          max = Math.max(max, pixel[channel]);
+        });
+        return max - min;
+      }
+
+      function averageColor(pixels) {
+        const total = pixels.reduce(
+          (sum, pixel) => [sum[0] + pixel[0], sum[1] + pixel[1], sum[2] + pixel[2]],
+          [0, 0, 0],
+        );
+        return total.map((value) => Math.round(value / pixels.length));
+      }
+
+      function makeColorId(index) {
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        if (index < alphabet.length) {
+          return alphabet[index];
+        }
+        return `C${index + 1}`;
+      }
+
+      // ---------- geometry.js ----------
+      function createGeometry(config) {
+        const width = clampInteger(config.width, 1, 500);
+        const height = clampInteger(config.height, 1, 800);
+        const offsetMode = config.offsetMode || "none";
+        const symmetry = config.symmetry || "none";
+
+        return {
+          type: "rectangular",
+          width,
+          height,
+          offsetMode,
+          symmetry,
+          cells: buildCells(width, height, offsetMode),
+          normalizeColorIndex: (x) => {
+            if (symmetry !== "mirror-x") {
+              return x;
+            }
+            return x < width / 2 ? x : width - x - 1;
+          },
+        };
+      }
+
+      function buildCells(width, height, offsetMode) {
+        const cells = [];
+        for (let y = 0; y < height; y += 1) {
+          const rowOffset = getRowOffset(y, offsetMode);
+          for (let x = 0; x < width; x += 1) {
+            cells.push({
+              x,
+              y,
+              row: y + 1,
+              column: x + 1,
+              offset: rowOffset,
+              active: true,
+            });
+          }
+        }
+        return cells;
+      }
+
+      function getRowOffset(y, offsetMode) {
+        if (offsetMode === "odd-half" && y % 2 === 1) {
+          return 0.5;
+        }
+        if (offsetMode === "even-half" && y % 2 === 0) {
+          return 0.5;
+        }
+        return 0;
+      }
+
+      function clampInteger(value, min, max) {
+        const numeric = Number.parseInt(value, 10);
+        if (Number.isNaN(numeric)) {
+          return min;
+        }
+        return Math.min(max, Math.max(min, numeric));
+      }
+
+      // ---------- pattern.js ----------
+      function buildPattern({ geometry, colorIndexes, palette, beadsPerGram }) {
+        const grid = [];
+        const counts = new Map();
+
+        for (let y = 0; y < geometry.height; y += 1) {
+          const row = [];
+          for (let x = 0; x < geometry.width; x += 1) {
+            const sourceX = geometry.normalizeColorIndex(x, colorIndexes);
+            const colorIndex = colorIndexes[y * geometry.width + sourceX];
+            const color = palette[colorIndex];
+            counts.set(color.id, (counts.get(color.id) || 0) + 1);
+            row.push({
+              x,
+              y,
+              colorIndex,
+              colorId: color.id,
+              rgb: color.rgb,
+              hex: rgbToHex(color.rgb),
+            });
+          }
+          grid.push(row);
+        }
+
+        const legend = palette.map((color) => {
+          const beadCount = counts.get(color.id) || 0;
+          return {
+            id: color.id,
+            rgb: color.rgb,
+            hex: rgbToHex(color.rgb),
+            beadCount,
+            grams: beadsPerGram > 0 ? beadCount / beadsPerGram : 0,
+          };
+        });
+
+        return {
+          geometry,
+          grid,
+          palette,
+          legend,
+          beadCount: geometry.width * geometry.height,
+        };
+      }
+
+      function drawPattern(canvas, pattern, zoom) {
+        const context = canvas.getContext("2d");
+        const cellSize = Math.max(4, Number.parseInt(zoom, 10) || 10);
+        const beadRadius = Math.max(1.5, cellSize * 0.42);
+        const rowLabelWidth = 42;
+        const columnLabelHeight = 32;
+        const offsetPixels = cellSize * 0.5;
+        const hasOffsets = pattern.geometry.offsetMode !== "none";
+        const width = rowLabelWidth + pattern.geometry.width * cellSize + (hasOffsets ? offsetPixels : 0) + 18;
+        const height = columnLabelHeight + pattern.geometry.height * cellSize + 18;
+
+        canvas.width = width;
+        canvas.height = height;
+
+        context.clearRect(0, 0, width, height);
+        context.fillStyle = "#fffdf8";
+        context.fillRect(0, 0, width, height);
+        context.font = "11px system-ui, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+
+        context.fillStyle = "#5f574d";
+        for (let x = 0; x < pattern.geometry.width; x += 1) {
+          if (x % 5 === 0 || x === pattern.geometry.width - 1) {
+            context.fillText(String(x + 1), rowLabelWidth + x * cellSize + cellSize / 2, 16);
+          }
+        }
+
+        for (let y = 0; y < pattern.geometry.height; y += 1) {
+          const yCenter = columnLabelHeight + y * cellSize + cellSize / 2;
+          if (y % 5 === 0 || y === pattern.geometry.height - 1) {
+            context.fillText(String(y + 1), 20, yCenter);
+          }
+
+          pattern.grid[y].forEach((cell) => {
+            const xCenter = rowLabelWidth + (cell.x + pattern.geometry.cells[y * pattern.geometry.width + cell.x].offset) * cellSize + cellSize / 2;
+            context.beginPath();
+            context.fillStyle = cell.hex;
+            context.strokeStyle = "rgba(31, 35, 32, 0.55)";
+            context.lineWidth = 0.75;
+            context.arc(xCenter, yCenter, beadRadius, 0, Math.PI * 2);
+            context.fill();
+            context.stroke();
+
+            const label = cell.colorId;
+            let fontSize = Math.min(Math.floor(cellSize * 0.5), Math.floor(beadRadius * 1.6));
+            if (fontSize >= 4) {
+              context.font = `${fontSize}px system-ui, sans-serif`;
+              let textWidth = context.measureText(label).width;
+              const maxTextWidth = beadRadius * 1.7;
+              while (textWidth > maxTextWidth && fontSize > 3) {
+                fontSize -= 1;
+                context.font = `${fontSize}px system-ui, sans-serif`;
+                textWidth = context.measureText(label).width;
+              }
+              if (fontSize >= 4) {
+                context.fillStyle = getReadableTextColor(cell.rgb);
+                context.fillText(label, xCenter, yCenter);
+              }
+            }
+          });
+        }
+      }
+
+      function getReadableTextColor(rgb) {
+        const brightness = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
+        return brightness > 140 ? "#111111" : "#ffffff";
+      }
+
+      // ---------- pdf.js ----------
+      function downloadPatternPdf(pattern) {
+        const pageWidth = 842;
+        const pageHeight = 595;
+        const margin = 28;
+        const legendWidth = 230;
+        const gridWidth = pageWidth - margin * 3 - legendWidth;
+        const gridHeight = pageHeight - margin * 2 - 52;
+        const cellSize = Math.min(gridWidth / pattern.geometry.width, gridHeight / pattern.geometry.height);
+        const originX = margin + 26;
+        const originY = margin + 44;
+        const commands = [];
+
+        commands.push(text(28, pageHeight - 30, 18, "Herdan bead pattern"));
+        commands.push(text(28, pageHeight - 50, 10, `${pattern.geometry.width} x ${pattern.geometry.height} beads, ${pattern.beadCount} total beads`));
+
+        drawGrid(commands, pattern, originX, originY, cellSize, pageHeight);
+        drawLegend(commands, pattern, pageWidth - margin - legendWidth + 8, pageHeight - margin - 10);
+
+        const pdf = buildPdf(commands.join("\n"), pageWidth, pageHeight);
+        const link = document.createElement("a");
+        link.href = `data:application/pdf;base64,${btoa(pdf)}`;
+        link.download = "herdan-bead-pattern.pdf";
+        link.click();
+      }
+
+      function drawGrid(commands, pattern, originX, originY, cellSize, pageHeight) {
+        const radius = Math.max(1.4, cellSize * 0.42);
+        commands.push(strokeColor([80, 80, 80]));
+        commands.push(lineWidth(0.25));
+
+        for (let y = 0; y < pattern.geometry.height; y += 1) {
+          const rowOffset = getRowOffset(y, pattern.geometry.offsetMode);
+          const yTop = pageHeight - originY - (y + 1) * cellSize;
+          if (y % 5 === 0 || y === pattern.geometry.height - 1) {
+            commands.push(text(originX - 22, yTop + cellSize * 0.35, 6, String(y + 1)));
+          }
+
+          for (let x = 0; x < pattern.geometry.width; x += 1) {
+            const cell = pattern.grid[y][x];
+            const cx = originX + (x + rowOffset) * cellSize + cellSize / 2;
+            const cy = yTop + cellSize / 2;
+            commands.push(fillColor(cell.rgb));
+            commands.push(circle(cx, cy, radius));
+
+            const fontSize = fitHelveticaFontSize(cell.colorId, radius);
+            if (fontSize >= 3.5) {
+              commands.push(fillColor(readableRgb(cell.rgb)));
+              commands.push(text(cx - fontSize * 0.32, cy - fontSize * 0.32, fontSize, cell.colorId));
+            }
+          }
+        }
+
+        commands.push(strokeColor([95, 95, 95]));
+        for (let x = 0; x <= pattern.geometry.width; x += 5) {
+          const labelX = originX + x * cellSize;
+          commands.push(text(labelX, pageHeight - originY + 10, 6, String(Math.min(x + 1, pattern.geometry.width))));
+        }
+      }
+
+      function drawLegend(commands, pattern, x, topY) {
+        commands.push(fillColor([31, 35, 32]));
+        commands.push(text(x, topY, 12, "Color legend"));
+        commands.push(text(x, topY - 16, 8, "ID   Color       Beads     Grams"));
+
+        pattern.legend.forEach((item, index) => {
+          const y = topY - 36 - index * 18;
+          commands.push(fillColor(item.rgb));
+          commands.push(rect(x + 28, y - 4, 12, 12));
+          commands.push(fillColor([31, 35, 32]));
+          commands.push(text(x, y, 8, item.id));
+          commands.push(text(x + 52, y, 8, `${item.hex}`));
+          commands.push(text(x + 112, y, 8, String(item.beadCount)));
+          commands.push(text(x + 162, y, 8, item.grams.toFixed(2)));
+        });
+      }
+
+      function buildPdf(content, width, height) {
+        const objects = [];
+        objects.push("<< /Type /Catalog /Pages 2 0 R >>");
+        objects.push("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`);
+        objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+        objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+
+        let pdf = "%PDF-1.4\n";
+        const offsets = [0];
+        objects.forEach((object, index) => {
+          offsets.push(pdf.length);
+          pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+        });
+
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+        offsets.slice(1).forEach((offset) => {
+          pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+        });
+        pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+        return pdf;
+      }
+
+      function text(x, y, size, value) {
+        return `BT /F1 ${size} Tf ${fixed(x)} ${fixed(y)} Td (${escapePdf(value)}) Tj ET`;
+      }
+
+      function fitHelveticaFontSize(label, radius) {
+        // Helvetica capital letters average ~0.66em advance width; back-solve the
+        // largest font size whose rendered width still fits inside the bead.
+        const averageCharWidthEm = 0.66;
+        const maxTextWidth = radius * 1.7;
+        let fontSize = Math.min(radius * 1.6, 12);
+        const widthAt = (size) => label.length * size * averageCharWidthEm;
+        while (widthAt(fontSize) > maxTextWidth && fontSize > 2) {
+          fontSize -= 0.5;
+        }
+        return fontSize;
+      }
+
+      function fillColor(rgb) {
+        return `${rgb.map((value) => fixed(value / 255)).join(" ")} rg`;
+      }
+
+      function strokeColor(rgb) {
+        return `${rgb.map((value) => fixed(value / 255)).join(" ")} RG`;
+      }
+
+      function lineWidth(value) {
+        return `${fixed(value)} w`;
+      }
+
+      function rect(x, y, width, height) {
+        return `${fixed(x)} ${fixed(y)} ${fixed(width)} ${fixed(height)} re f`;
+      }
+
+      function circle(cx, cy, radius) {
+        const k = 0.5522847498;
+        const ox = radius * k;
+        const oy = radius * k;
+        return [
+          `${fixed(cx + radius)} ${fixed(cy)} m`,
+          `${fixed(cx + radius)} ${fixed(cy + oy)} ${fixed(cx + ox)} ${fixed(cy + radius)} ${fixed(cx)} ${fixed(cy + radius)} c`,
+          `${fixed(cx - ox)} ${fixed(cy + radius)} ${fixed(cx - radius)} ${fixed(cy + oy)} ${fixed(cx - radius)} ${fixed(cy)} c`,
+          `${fixed(cx - radius)} ${fixed(cy - oy)} ${fixed(cx - ox)} ${fixed(cy - radius)} ${fixed(cx)} ${fixed(cy - radius)} c`,
+          `${fixed(cx + ox)} ${fixed(cy - radius)} ${fixed(cx + radius)} ${fixed(cy - oy)} ${fixed(cx + radius)} ${fixed(cy)} c`,
+          "B",
+        ].join(" ");
+      }
+
+      function readableRgb(rgb) {
+        const brightness = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
+        return brightness > 140 ? [20, 20, 20] : [255, 255, 255];
+      }
+
+      function fixed(value) {
+        return Number(value).toFixed(3).replace(/\.?0+$/, "");
+      }
+
+      function escapePdf(value) {
+        return String(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+      }
+
+      // ---------- app.js ----------
+      const elements = {
+        imageInput: document.querySelector("#imageInput"),
+        widthInput: document.querySelector("#widthInput"),
+        heightInput: document.querySelector("#heightInput"),
+        colorInput: document.querySelector("#colorInput"),
+        beadsPerGramInput: document.querySelector("#beadsPerGramInput"),
+        offsetInput: document.querySelector("#offsetInput"),
+        symmetryInput: document.querySelector("#symmetryInput"),
+        generateButton: document.querySelector("#generateButton"),
+        downloadPdf: document.querySelector("#downloadPdf"),
+        applySizeButton: document.querySelector("#applySizeButton"),
+        targetWidthCm: document.querySelector("#targetWidthCm"),
+        targetHeightCm: document.querySelector("#targetHeightCm"),
+        beadWidthMm: document.querySelector("#beadWidthMm"),
+        beadHeightMm: document.querySelector("#beadHeightMm"),
+        status: document.querySelector("#status"),
+        canvas: document.querySelector("#patternCanvas"),
+        zoomInput: document.querySelector("#zoomInput"),
+        legend: document.querySelector("#legend"),
+        patternMeta: document.querySelector("#patternMeta"),
+      };
+
+      let uploadedImage = null;
+      let currentPattern = null;
+
+      elements.imageInput.addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) {
+          return;
+        }
+
+        try {
+          uploadedImage = await loadImage(file);
+          elements.generateButton.disabled = false;
+          setStatus(`Завантажено ${file.name}. Оберіть налаштування та згенеруйте.`);
+        } catch (error) {
+          setStatus("Не вдалося прочитати це зображення. Спробуйте файл PNG або JPG.");
+        }
+      });
+
+      elements.generateButton.addEventListener("click", () => {
+        if (!uploadedImage) {
+          return;
+        }
+
+        try {
+          setStatus("Обробка зображення в кольори бісеру...");
+          currentPattern = generatePattern();
+          renderPattern();
+          elements.downloadPdf.disabled = false;
+          setStatus("Схему згенеровано.");
+        } catch (error) {
+          console.error(error);
+          setStatus("Не вдалося згенерувати схему. Спробуйте менші розміри або менше кольорів.");
+        }
+      });
+
+      elements.zoomInput.addEventListener("input", () => {
+        if (currentPattern) {
+          drawPattern(elements.canvas, currentPattern, elements.zoomInput.value);
+        }
+      });
+
+      elements.downloadPdf.addEventListener("click", () => {
+        if (currentPattern) {
+          downloadPatternPdf(currentPattern);
+        }
+      });
+
+      elements.applySizeButton.addEventListener("click", () => {
+        const widthCm = Number.parseFloat(elements.targetWidthCm.value) || 0;
+        const heightCm = Number.parseFloat(elements.targetHeightCm.value) || 0;
+        const beadWidthMm = Number.parseFloat(elements.beadWidthMm.value) || 1;
+        const beadHeightMm = Number.parseFloat(elements.beadHeightMm.value) || 1;
+
+        const beadsWide = Math.max(1, Math.round((widthCm * 10) / beadWidthMm));
+        const beadsTall = Math.max(1, Math.round((heightCm * 10) / beadHeightMm));
+
+        elements.widthInput.value = beadsWide;
+        elements.heightInput.value = beadsTall;
+        setStatus(`Розраховано ${beadsWide} x ${beadsTall} бісеринок із ${widthCm}см x ${heightCm}см при ${beadWidthMm}мм x ${beadHeightMm}мм на бісерину.`);
+      });
+
+      function generatePattern() {
+        const geometry = createGeometry({
+          width: elements.widthInput.value,
+          height: elements.heightInput.value,
+          offsetMode: elements.offsetInput.value,
+          symmetry: elements.symmetryInput.value,
+        });
+        const pixels = resizeImageToPixels(uploadedImage, geometry.width, geometry.height);
+        const palette = quantizeMedianCut(pixels, elements.colorInput.value);
+        const colorIndexes = mapPixelsToPalette(pixels, palette);
+        const beadsPerGram = Number.parseFloat(elements.beadsPerGramInput.value) || 1;
+
+        return buildPattern({
+          geometry,
+          colorIndexes,
+          palette,
+          beadsPerGram,
+        });
+      }
+
+      function renderPattern() {
+        drawPattern(elements.canvas, currentPattern, elements.zoomInput.value);
+        elements.patternMeta.textContent = `${currentPattern.geometry.width} x ${currentPattern.geometry.height} бісеринок, ${currentPattern.legend.length} кольорів`;
+        elements.legend.innerHTML = "";
+        elements.legend.className = "legend-list";
+
+        currentPattern.legend.forEach((item) => {
+          const row = document.createElement("div");
+          row.className = "legend-row";
+          row.innerHTML = `
+            <span class="swatch" style="background: ${item.hex}"></span>
+            <strong>${item.id}</strong>
+            <span>${item.hex} - ${item.beadCount} бісерин - ${item.grams.toFixed(2)} г</span>
+          `;
+          elements.legend.appendChild(row);
+        });
+      }
+
+      function loadImage(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = () => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = reject;
+            image.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function setStatus(message) {
+        elements.status.textContent = message;
+      }
+    </script>
+  </body>
+</html>

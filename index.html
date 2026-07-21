@@ -677,21 +677,17 @@
             context.stroke();
 
             const label = cell.colorId;
-            let fontSize = Math.min(Math.floor(cellSize * 0.5), Math.floor(beadRadius * 1.6));
-            if (fontSize >= 4) {
+            let fontSize = Math.max(1, Math.min(Math.floor(cellSize * 0.5), Math.floor(beadRadius * 1.6)));
+            context.font = `${fontSize}px system-ui, sans-serif`;
+            let textWidth = context.measureText(label).width;
+            const maxTextWidth = beadRadius * 1.7;
+            while (textWidth > maxTextWidth && fontSize > 1) {
+              fontSize -= 1;
               context.font = `${fontSize}px system-ui, sans-serif`;
-              let textWidth = context.measureText(label).width;
-              const maxTextWidth = beadRadius * 1.7;
-              while (textWidth > maxTextWidth && fontSize > 3) {
-                fontSize -= 1;
-                context.font = `${fontSize}px system-ui, sans-serif`;
-                textWidth = context.measureText(label).width;
-              }
-              if (fontSize >= 4) {
-                context.fillStyle = getReadableTextColor(cell.rgb);
-                context.fillText(label, xCenter, yCenter);
-              }
+              textWidth = context.measureText(label).width;
             }
+            context.fillStyle = getReadableTextColor(cell.rgb);
+            context.fillText(label, xCenter, yCenter);
           });
         }
       }
@@ -747,10 +743,8 @@
             commands.push(circle(cx, cy, radius));
 
             const fontSize = fitHelveticaFontSize(cell.colorId, radius);
-            if (fontSize >= 3.5) {
-              commands.push(fillColor(readableRgb(cell.rgb)));
-              commands.push(text(cx - fontSize * 0.32, cy - fontSize * 0.32, fontSize, cell.colorId));
-            }
+            commands.push(fillColor(readableRgb(cell.rgb)));
+            commands.push(text(cx - fontSize * 0.32, cy - fontSize * 0.32, fontSize, cell.colorId));
           }
         }
 

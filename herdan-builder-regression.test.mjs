@@ -47,8 +47,8 @@ assert.deepEqual(
 assert.match(html, /const width = requestedWidth;/, "Requested width must remain exact");
 assert.doesNotMatch(html, /for \(let candidateWidth = start;/, "Width must not be silently expanded during calibration");
 assert.match(html, /gridWidth:\s*calibrationWidth/, "Detected output width must equal the entered width");
-assert.doesNotMatch(html, /context\.ellipse\(/, "Generated preview cells must be squares, not ovals");
-assert.match(html, /context\.strokeRect\(/, "Generated preview squares must have visible grid borders");
+assert.match(html, /context\.ellipse\(/, "Generated preview cells must look like oval beads");
+assert.doesNotMatch(extractFunction("drawGrid"), /ellipsePath\(/, "PDF cells must stay square, not oval");
 assert.match(html, /filledStrokedRect\(/, "PDF cells must be filled, bordered squares");
 assert.match(html, /sampleCropBackgroundColor\(/, "The silhouette mask must use the detected pattern page background");
 

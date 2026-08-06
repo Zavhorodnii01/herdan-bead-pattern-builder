@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Конструктор схем гердана</title>
+    <title>Зображення у схему для друку</title>
     <style>
       :root {
         color-scheme: light;
@@ -16,15 +16,24 @@
         box-sizing: border-box;
       }
 
+      html {
+        min-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+
       body {
         min-height: 100vh;
         margin: 0;
+        overflow-x: hidden;
+        overflow-y: visible;
         background: #f4f0e8;
       }
 
       button,
       input,
-      select {
+      select,
+      textarea {
         font: inherit;
       }
 
@@ -67,9 +76,10 @@
         grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
         grid-template-areas:
           "controls preview"
-          "legend preview";
+          "legend legend";
+        align-items: start;
         gap: 18px;
-        padding: 18px;
+        padding: 18px 18px 64px;
       }
 
       .controls,
@@ -86,6 +96,8 @@
         gap: 16px;
         align-content: start;
         padding: 18px;
+        max-height: none;
+        overflow: visible;
       }
 
       .legend-panel {
@@ -96,7 +108,7 @@
       .preview-panel {
         grid-area: preview;
         min-width: 0;
-        overflow: hidden;
+        overflow: visible;
       }
 
       .upload-box {
@@ -133,7 +145,8 @@
       }
 
       input,
-      select {
+      select,
+      textarea {
         width: 100%;
         min-height: 40px;
         border: 1px solid #bfb2a0;
@@ -141,6 +154,21 @@
         background: #ffffff;
         color: #1f2320;
         padding: 8px 10px;
+      }
+
+      textarea {
+        min-height: 64px;
+        resize: vertical;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.82rem;
+      }
+
+      input[type="color"] {
+        min-height: 32px;
+        width: 32px;
+        padding: 2px;
+        border-radius: 50%;
+        cursor: pointer;
       }
 
       details {
@@ -189,6 +217,13 @@
         font-size: 0.9rem;
       }
 
+      .hint {
+        margin: 0;
+        color: #6f675e;
+        font-size: 0.8rem;
+        line-height: 1.4;
+      }
+
       .preview-toolbar {
         display: flex;
         align-items: center;
@@ -203,9 +238,10 @@
       }
 
       .preview-viewport {
-        height: calc(100vh - 170px);
+        height: auto;
         min-height: 560px;
-        overflow: auto;
+        overflow-x: auto;
+        overflow-y: visible;
         background:
           linear-gradient(90deg, rgba(31, 35, 32, 0.05) 1px, transparent 1px),
           linear-gradient(rgba(31, 35, 32, 0.05) 1px, transparent 1px),
@@ -229,18 +265,28 @@
 
       .legend-row {
         display: grid;
-        grid-template-columns: 36px 56px 1fr;
+        grid-template-columns: 32px 24px 1fr;
         align-items: center;
         gap: 10px;
         min-height: 44px;
         border-bottom: 1px solid #eee6da;
         color: #3a332d;
-        font-size: 0.9rem;
+        font-size: 0.87rem;
       }
 
-      .swatch {
-        width: 28px;
-        height: 28px;
+      .catalog-row {
+        display: grid;
+        grid-template-columns: 24px 60px 1fr;
+        align-items: center;
+        gap: 8px;
+        min-height: 30px;
+        color: #3a332d;
+        font-size: 0.82rem;
+      }
+
+      .catalog-swatch {
+        width: 18px;
+        height: 18px;
         border: 1px solid rgba(0, 0, 0, 0.25);
         border-radius: 50%;
       }
@@ -263,10 +309,16 @@
             "controls"
             "preview"
             "legend";
+          padding-bottom: 64px;
+        }
+
+        .controls {
+          max-height: none;
         }
 
         .preview-viewport {
-          height: 70vh;
+          height: auto;
+          min-height: 60vh;
         }
       }
 
@@ -311,12 +363,12 @@
 
         <div class="control-grid">
           <label>
-            Ширина у бісеринках
-            <input id="widthInput" type="number" min="8" max="240" value="48">
+            Ширина схеми (точна кількість бісеринок)
+            <input id="widthInput" type="number" min="8" max="500" value="61">
           </label>
           <label>
-            Висота у бісеринках
-            <input id="heightInput" type="number" min="8" max="320" value="72">
+            Висота схеми (точна кількість рядів)
+            <input id="heightInput" type="number" min="8" max="800" value="170">
           </label>
           <label>
             Кількість кольорів
@@ -328,15 +380,30 @@
           </label>
         </div>
 
+        <label>
+          Розмиття перед обробкою (px)
+          <input id="blurInput" type="number" min="0" max="20" step="0.5" value="0">
+        </label>
+        <p class="hint">
+          При малій кількості бісеринок дрібні деталі все одно губляться (фізичне обмеження роздільної
+          здатності), але легке розмиття перед обробкою може прибрати "шум" (зернистість) на плавних
+          переходах кольору (небо, тіні) і дати чистіші, більш суцільні ділянки кольору. Спробуйте 1–3px.
+        </p>
+
+        <label>
+          Підпис/бренд на схемі
+          <input id="brandInput" type="text">
+        </label>
+
         <details open>
           <summary>Геометрія</summary>
           <div class="control-grid">
             <label>
               Зміщення рядів
               <select id="offsetInput">
-                <option value="none">Немає</option>
-                <option value="odd-half">Непарні ряди на пів бісеринки</option>
-                <option value="even-half">Парні ряди на пів бісеринки</option>
+                <option value="none">Немає (станкове/ручне ткацтво)</option>
+                <option value="odd-half">Непарні ряди на пів бісеринки (мозаїчне)</option>
+                <option value="even-half">Парні ряди на пів бісеринки (мозаїчне)</option>
               </select>
             </label>
             <label>
@@ -354,27 +421,42 @@
           <div class="control-grid">
             <label>
               Цільова ширина (см)
-              <input id="targetWidthCm" type="number" min="0.5" step="0.1" value="10">
+              <input id="targetWidthCm" type="number" min="0.5" step="0.1" value="14">
             </label>
             <label>
               Цільова довжина (см)
-              <input id="targetHeightCm" type="number" min="0.5" step="0.1" value="35">
+              <input id="targetHeightCm" type="number" min="0.5" step="0.1" value="29">
             </label>
             <label>
-              Ширина бісерини (мм)
-              <input id="beadWidthMm" type="number" min="0.5" step="0.05" value="2.2">
+              Горизонтальний крок бісерини (мм)
+              <input id="beadWidthMm" type="number" min="0.5" step="0.05" value="2.3">
             </label>
             <label>
-              Висота бісерини (мм)
-              <input id="beadHeightMm" type="number" min="0.5" step="0.05" value="1.8">
+              Вертикальний крок ряду (мм)
+              <input id="beadHeightMm" type="number" min="0.5" step="0.05" value="1.7">
             </label>
           </div>
           <button id="applySizeButton" class="secondary-action" type="button" style="margin-top: 10px; width: 100%;">
             Застосувати до ширини/висоти у бісеринках
           </button>
-          <p class="status" style="margin-top: 8px;">
-            Кількість бісерин на см залежить від конкретного бренду та розміру бісеру — значення за замовчуванням орієнтовані на чеський бісер 10/0 (Preciosa), а не є універсальною константою. Змініть відповідно до бісеру, який ви фактично використовуєте.
+          <p class="hint" style="margin-top: 8px;">
+            Для Preciosa 10/0 у схемі використовується приблизно 2,3 мм по горизонталі та 1,7 мм по вертикалі:
+            клітинка ширша, ніж вища (приблизно 1 : 0,8). За цих значень 61 бісеринка ≈ 14 см, а 170 рядів ≈ 29 см.
+            Змініть кроки, якщо виміряний вами бісер відрізняється.
           </p>
+        </details>
+
+        <details>
+          <summary>Каталог кольорів Preciosa (за кодами)</summary>
+          <p class="hint">
+            Додайте або замініть власні коди у форматі
+            <strong>код,hex,назва</strong> — по одному на рядок.
+          </p>
+          <div id="catalogList" class="legend-list"></div>
+          <textarea id="catalogImportInput" placeholder="23980,#161616,Чорний"></textarea>
+          <button id="catalogImportButton" class="secondary-action" type="button" style="margin-top: 8px; width: 100%;">
+            Додати до каталогу
+          </button>
         </details>
 
         <button id="generateButton" class="secondary-action" type="button" disabled>Згенерувати схему</button>
@@ -400,20 +482,458 @@
 
       <section class="legend-panel" aria-label="Легенда кольорів">
         <h2>Легенда кольорів</h2>
+        <p class="hint">Клацніть на кольоровий гурток, щоб вручну замінити відтінок для цієї літери.</p>
         <div id="legend" class="legend-empty">Згенеруйте схему, щоб побачити кількість бісеру та грами.</div>
       </section>
     </main>
 
     <script>
+      // ---------- catalog.js ----------
+      // Official color codes from PRECIOSA ORNELA's Rocailles sample cards
+      // (Natural Opaque group, April 2025 catalogue edition). The hexadecimal
+      // values are representative samples from the displayed swatches, not
+      // manufacturer-specified digital standards; physical cards remain the
+      // authority when ordering beads.
+      let PRECIOSA_CATALOG = [
+        { code: "02090", hex: "#e4e5e7", name: "Непрозорий білий" },
+        { code: "32010", hex: "#6f97e3", name: "Непрозорий блакитний" },
+        { code: "52240", hex: "#478d66", name: "Непрозорий зелений" },
+        { code: "03050", hex: "#ecede9", name: "Непрозорий молочний" },
+        { code: "13600", hex: "#7a3d2e", name: "Непрозорий коричневий" },
+        { code: "13780", hex: "#492a28", name: "Непрозорий темно-коричневий" },
+        { code: "23020", hex: "#8e7477", name: "Непрозорий пильно-рожевий" },
+        { code: "23040", hex: "#6c555a", name: "Непрозорий рожево-коричневий" },
+        { code: "23420", hex: "#d6d4e4", name: "Непрозорий світло-ліловий" },
+        { code: "23980", hex: "#161616", name: "Непрозорий чорний" },
+        { code: "33000", hex: "#abc0e1", name: "Непрозорий світло-блакитний" },
+        { code: "33020", hex: "#81a3e2", name: "Непрозорий васильковий" },
+        { code: "33040", hex: "#4d66db", name: "Непрозорий синій" },
+        { code: "33050", hex: "#2d3496", name: "Непрозорий темно-синій" },
+        { code: "33060", hex: "#2f2d92", name: "Непрозорий глибокий синій" },
+        { code: "33070", hex: "#262a4d", name: "Непрозорий нічний синій" },
+        { code: "33080", hex: "#262638", name: "Непрозорий синьо-чорний" },
+        { code: "33210", hex: "#3767a2", name: "Непрозорий сталево-синій" },
+        { code: "33220", hex: "#396a94", name: "Непрозорий синьо-блакитний" },
+        { code: "43020", hex: "#837c6f", name: "Непрозорий сіро-оливковий" },
+        { code: "53210", hex: "#87b878", name: "Непрозорий світло-зелений" },
+        { code: "53230", hex: "#87be6d", name: "Непрозорий яскраво-зелений" },
+        { code: "53240", hex: "#39765f", name: "Непрозорий бірюзово-зелений" },
+        { code: "53250", hex: "#62a46b", name: "Непрозорий трав'яний" },
+        { code: "53270", hex: "#2a3937", name: "Непрозорий темно-зелений" },
+        { code: "53310", hex: "#a1c56c", name: "Непрозорий салатовий" },
+        { code: "53410", hex: "#bdda92", name: "Непрозорий світло-салатовий" },
+        { code: "53430", hex: "#a8ad43", name: "Непрозорий жовто-оливковий" },
+        { code: "63000", hex: "#a9d7e2", name: "Непрозорий світло-бірюзовий" },
+        { code: "63020", hex: "#86c9ec", name: "Непрозорий небесно-блакитний" },
+        { code: "63030", hex: "#76bfcc", name: "Непрозорий бірюзовий" },
+        { code: "63050", hex: "#66a9d6", name: "Непрозорий блакитний" },
+        { code: "63080", hex: "#4f8ac3", name: "Непрозорий синьо-блакитний" },
+        { code: "63130", hex: "#7cc0bf", name: "Непрозорий аквамариновий" },
+        { code: "73420", hex: "#e6dfe1", name: "Непрозорий блідо-рожевий" },
+        { code: "83110", hex: "#f0d643", name: "Непрозорий жовтий" },
+        { code: "83130", hex: "#f1ce40", name: "Непрозорий золотисто-жовтий" },
+        { code: "93110", hex: "#f3aa36", name: "Непрозорий золотаво-помаранчевий" },
+        { code: "93140", hex: "#f17b4e", name: "Непрозорий коралово-помаранчевий" },
+        { code: "93170", hex: "#e94335", name: "Непрозорий червоний" },
+        { code: "93190", hex: "#c93730", name: "Непрозорий темно-червоний" },
+        { code: "93210", hex: "#ad332f", name: "Непрозорий бордовий" },
+        { code: "93300", hex: "#66312c", name: "Непрозорий темно-бордовий" },
+        { code: "93310", hex: "#883430", name: "Непрозорий винний" },
+      ];
+
+      const CATALOG_MATCH_THRESHOLD = 3000;
+
+      function hexToRgb(hex) {
+        const clean = hex.replace("#", "").trim();
+        const full = clean.length === 3
+          ? clean.split("").map((c) => c + c).join("")
+          : clean;
+        const value = Number.parseInt(full, 16);
+        if (Number.isNaN(value) || full.length !== 6) {
+          return [0, 0, 0];
+        }
+        return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+      }
+
+      function findCatalogMatch(rgb) {
+        let best = null;
+        let bestDistance = Number.POSITIVE_INFINITY;
+        PRECIOSA_CATALOG.forEach((entry) => {
+          const distance = colorDistance(rgb, hexToRgb(entry.hex));
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = entry;
+          }
+        });
+        return best && bestDistance <= CATALOG_MATCH_THRESHOLD ? best : null;
+      }
+
+      function parseCatalogImportLines(raw) {
+        return raw
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const parts = line.split(",").map((part) => part.trim());
+            const code = parts[0];
+            const hex = parts[1];
+            const name = parts[2] || "";
+            if (!code || !hex || !/^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(hex)) {
+              return null;
+            }
+            return { code, hex: hex.startsWith("#") ? hex : `#${hex}`, name };
+          })
+          .filter(Boolean);
+      }
+
       // ---------- quantization.js ----------
-      function resizeImageToPixels(image, width, height) {
+      // Sampling a smooth gradient (sky, shadow, skin) down to very few beads can
+      // land on noisy/speckled individual pixel values instead of a clean average.
+      // Blurring the full-resolution source slightly before the downscale draw
+      // consolidates that into smoother, bolder color regions - a real technique
+      // distinct from contrast/saturation adjustment, applied before any
+      // quantization decisions are made.
+      function createBlurredSource(image, blurPx) {
+        if (!blurPx || blurPx <= 0) {
+          return image;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d");
+        context.filter = `blur(${blurPx}px)`;
+        context.drawImage(image, 0, 0);
+        return canvas;
+      }
+
+      // ---------- shape-detect.js ----------
+      // The entered width and height are the exact dimensions of the printable
+      // bead grid. Before resizing, isolate the complete, tall herdan component
+      // from surrounding page text, legends, QR codes, and additional chart pages.
+      function median(values) {
+        if (!values.length) return 0;
+        const sorted = [...values].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      }
+
+      function colorDistanceRgb(a, b) {
+        const dr = a[0] - b[0];
+        const dg = a[1] - b[1];
+        const db = a[2] - b[2];
+        return Math.sqrt(dr * dr + dg * dg + db * db);
+      }
+
+      function sampleBackgroundColor(data, width, height) {
+        const samples = [];
+        const step = Math.max(1, Math.round(Math.min(width, height) / 80));
+        for (let x = 0; x < width; x += step) {
+          for (const y of [0, Math.min(2, height - 1), height - 1]) {
+            const i = (y * width + x) * 4;
+            samples.push([data[i], data[i + 1], data[i + 2]]);
+          }
+        }
+        for (let y = 0; y < height; y += step) {
+          for (const x of [0, Math.min(2, width - 1), width - 1]) {
+            const i = (y * width + x) * 4;
+            samples.push([data[i], data[i + 1], data[i + 2]]);
+          }
+        }
+        return [0, 1, 2].map((channel) => median(samples.map((sample) => sample[channel])));
+      }
+
+      function sampleCropBackgroundColor(data, width, height, crop) {
+        const samples = [];
+        const step = Math.max(1, Math.round(Math.min(crop.right - crop.left + 1, crop.bottom - crop.top + 1) / 80));
+        const addSample = (x, y) => {
+          const i = (Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4;
+          samples.push([data[i], data[i + 1], data[i + 2]]);
+        };
+        for (let x = crop.left; x <= crop.right; x += step) {
+          addSample(x, crop.top);
+          addSample(x, crop.bottom);
+        }
+        for (let y = crop.top; y <= crop.bottom; y += step) {
+          addSample(crop.left, y);
+          addSample(crop.right, y);
+        }
+        return [0, 1, 2].map((channel) => median(samples.map((sample) => sample[channel])));
+      }
+
+      function buildForegroundMask(data, width, height, background) {
+        const raw = new Uint8Array(width * height);
+        for (let i = 0; i < raw.length; i += 1) {
+          const p = i * 4;
+          const rgb = [data[p], data[p + 1], data[p + 2]];
+          const chroma = Math.max(...rgb) - Math.min(...rgb);
+          raw[i] = colorDistanceRgb(rgb, background) > 42 || chroma > 24 ? 1 : 0;
+        }
+
+        // One-pixel dilation seals the tiny white gaps between photographed
+        // beads. This lets the later flood fill distinguish white beads inside
+        // the work from the true white background outside it.
+        const dilated = new Uint8Array(raw.length);
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            let active = 0;
+            for (let dy = -1; dy <= 1 && !active; dy += 1) {
+              const yy = y + dy;
+              if (yy < 0 || yy >= height) continue;
+              for (let dx = -1; dx <= 1; dx += 1) {
+                const xx = x + dx;
+                if (xx >= 0 && xx < width && raw[yy * width + xx]) {
+                  active = 1;
+                  break;
+                }
+              }
+            }
+            dilated[y * width + x] = active;
+          }
+        }
+        return dilated;
+      }
+
+      function buildStructureMask(data, width, height, background) {
+        const raw = new Uint8Array(width * height);
+        const backgroundBrightness = (background[0] + background[1] + background[2]) / 3;
+        const darkLimit = Math.min(190, backgroundBrightness - 25);
+        for (let i = 0; i < raw.length; i += 1) {
+          const p = i * 4;
+          const brightness = (data[p] + data[p + 1] + data[p + 2]) / 3;
+          raw[i] = brightness < darkLimit ? 1 : 0;
+        }
+
+        // Join dark outlines and the thread between neighbouring beads. The
+        // stricter mask is used only to locate the object; color sampling still
+        // uses the original image and the more inclusive foreground mask.
+        let dilated = raw;
+        for (let pass = 0; pass < 1; pass += 1) {
+          const next = new Uint8Array(raw.length);
+          for (let y = 0; y < height; y += 1) {
+            for (let x = 0; x < width; x += 1) {
+              let active = 0;
+              for (let dy = -1; dy <= 1 && !active; dy += 1) {
+                const yy = y + dy;
+                if (yy < 0 || yy >= height) continue;
+                for (let dx = -1; dx <= 1; dx += 1) {
+                  const xx = x + dx;
+                  if (xx >= 0 && xx < width && dilated[yy * width + xx]) {
+                    active = 1;
+                    break;
+                  }
+                }
+              }
+              next[y * width + x] = active;
+            }
+          }
+          dilated = next;
+        }
+        return dilated;
+      }
+
+      function findPrimaryHerdanBounds(mask, width, height) {
+        const visited = new Uint8Array(mask.length);
+        const minimumArea = Math.max(40, Math.round(width * height * 0.0015));
+        let best = null;
+
+        for (let start = 0; start < mask.length; start += 1) {
+          if (!mask[start] || visited[start]) continue;
+          const queue = [start];
+          visited[start] = 1;
+          let area = 0;
+          let left = width;
+          let right = 0;
+          let top = height;
+          let bottom = 0;
+
+          for (let head = 0; head < queue.length; head += 1) {
+            const index = queue[head];
+            const x = index % width;
+            const y = Math.floor(index / width);
+            area += 1;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+
+            for (let dy = -1; dy <= 1; dy += 1) {
+              for (let dx = -1; dx <= 1; dx += 1) {
+                if (!dx && !dy) continue;
+                const xx = x + dx;
+                const yy = y + dy;
+                if (xx < 0 || xx >= width || yy < 0 || yy >= height) continue;
+                const neighbour = yy * width + xx;
+                if (mask[neighbour] && !visited[neighbour]) {
+                  visited[neighbour] = 1;
+                  queue.push(neighbour);
+                }
+              }
+            }
+          }
+
+          const componentWidth = right - left + 1;
+          const componentHeight = bottom - top + 1;
+          if (area < minimumArea || componentHeight < height * 0.2 || componentWidth < width * 0.035) continue;
+          const centerX = (left + right) / 2;
+          const centrality = Math.max(0, 1 - Math.abs(centerX - width / 2) / (width / 2));
+          if (centrality < 0.45) continue;
+          const slenderness = componentHeight / Math.max(1, componentWidth);
+          const touchesSide = left === 0 || right === width - 1;
+          const score = area * centrality * (1 + Math.min(4, slenderness)) * (touchesSide ? 0.2 : 1);
+          if (!best || score > best.score) {
+            best = { left, top, right, bottom, score };
+          }
+        }
+
+        return best ? { left: best.left, top: best.top, right: best.right, bottom: best.bottom } : null;
+      }
+
+      function rowRuns(mask, width, y, maxHole) {
+        const runs = [];
+        let start = -1;
+        let lastActive = -1;
+        for (let x = 0; x < width; x += 1) {
+          if (mask[y * width + x]) {
+            if (start === -1) start = x;
+            lastActive = x;
+          } else if (start !== -1 && x - lastActive > maxHole) {
+            if (lastActive - start + 1 >= 3) runs.push({ start, end: lastActive, width: lastActive - start + 1 });
+            start = -1;
+            lastActive = -1;
+          }
+        }
+        if (start !== -1 && lastActive - start + 1 >= 3) {
+          runs.push({ start, end: lastActive, width: lastActive - start + 1 });
+        }
+        return runs;
+      }
+
+      function makeMaskIntegral(mask, width, height) {
+        const stride = width + 1;
+        const integral = new Uint32Array((height + 1) * stride);
+        for (let y = 1; y <= height; y += 1) {
+          let rowSum = 0;
+          for (let x = 1; x <= width; x += 1) {
+            rowSum += mask[(y - 1) * width + x - 1];
+            integral[y * stride + x] = integral[(y - 1) * stride + x] + rowSum;
+          }
+        }
+        return integral;
+      }
+
+      function detectTwinStripGeometry(image, calibrationWidth, targetHeight, cellAspectRatio) {
+        // Keep enough source resolution that a thin white separation between
+        // the herdan and pale page artwork does not disappear while downscaling.
+        const scale = Math.min(1, 1200 / image.width, 1800 / image.height);
+        const width = Math.max(1, Math.round(image.width * scale));
+        const height = Math.max(1, Math.round(image.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        context.drawImage(image, 0, 0, width, height);
+        const data = context.getImageData(0, 0, width, height).data;
+        const pageBackground = sampleBackgroundColor(data, width, height);
+        const structureMask = buildStructureMask(data, width, height, pageBackground);
+        const bounds = findPrimaryHerdanBounds(structureMask, width, height);
+        if (!bounds) return { detected: false };
+
+        const padX = Math.max(2, Math.round((bounds.right - bounds.left + 1) * 0.025));
+        const padY = Math.max(2, Math.round((bounds.bottom - bounds.top + 1) * 0.012));
+        const safeTargetHeight = clampInteger(targetHeight, 8, 800);
+        const safeAspectRatio = Math.max(0.35, Math.min(2.5, Number(cellAspectRatio) || (1.7 / 2.3)));
+        const crop = {
+          left: Math.max(0, bounds.left - padX),
+          top: Math.max(0, bounds.top - padY),
+          right: Math.min(width - 1, bounds.right + padX),
+          bottom: Math.min(height - 1, bounds.bottom + padY),
+        };
+        const background = sampleCropBackgroundColor(data, width, height, crop);
+        const mask = buildForegroundMask(data, width, height, background);
+
+        return {
+          detected: true,
+          analysisWidth: width,
+          analysisHeight: height,
+          background,
+          mask,
+          integral: makeMaskIntegral(mask, width, height),
+          crop,
+          calibrationWidth,
+          gridWidth: calibrationWidth,
+          gridHeight: safeTargetHeight,
+          targetHeight: safeTargetHeight,
+          cellAspectRatio: safeAspectRatio,
+          baseEndY: crop.bottom,
+          extraRows: 0,
+          croppedContent: false,
+        };
+      }
+
+      function resizeImageToPixels(image, width, height, fitMode, blurPx, referenceShape) {
+        const source = createBlurredSource(image, blurPx);
         const canvas = document.createElement("canvas");
         canvas.width = width;
         canvas.height = height;
         const context = canvas.getContext("2d", { willReadFrequently: true });
         context.imageSmoothingEnabled = true;
         context.imageSmoothingQuality = "high";
-        context.drawImage(image, 0, 0, width, height);
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, width, height);
+
+        // Herdan strips are typically much taller than wide (e.g. 61 x 170 beads),
+        // while most uploaded photos have a different ratio. For ordinary images,
+        // these two modes reconcile that mismatch:
+        //  - "contain": fit the whole photo inside the grid, padding the leftover
+        //    space with white. Nothing is cropped, but there may be white bars.
+        //  - "cover": fill the whole grid, cropping whatever doesn't fit. No white
+        //    bars, but content outside the target ratio is cut off.
+        if (referenceShape && referenceShape.detected) {
+          const crop = referenceShape.crop;
+          const scaleX = source.width / referenceShape.analysisWidth;
+          const scaleY = source.height / referenceShape.analysisHeight;
+          context.drawImage(
+            source,
+            crop.left * scaleX,
+            crop.top * scaleY,
+            (crop.right - crop.left + 1) * scaleX,
+            (crop.bottom - crop.top + 1) * scaleY,
+            0,
+            0,
+            width,
+            height,
+          );
+        } else {
+          const targetRatio = width / height;
+          const sourceRatio = source.width / source.height;
+
+          if (fitMode === "cover") {
+            let sx = 0;
+            let sy = 0;
+            let sw = source.width;
+            let sh = source.height;
+            if (sourceRatio > targetRatio) {
+              sw = source.height * targetRatio;
+              sx = (source.width - sw) / 2;
+            } else {
+              sh = source.width / targetRatio;
+              sy = (source.height - sh) / 2;
+            }
+            context.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
+          } else {
+            let dw = width;
+            let dh = height;
+            if (sourceRatio > targetRatio) {
+              dh = width / sourceRatio;
+            } else {
+              dw = height * sourceRatio;
+            }
+            const dx = (width - dw) / 2;
+            const dy = (height - dh) / 2;
+            context.drawImage(source, 0, 0, source.width, source.height, dx, dy, dw, dh);
+          }
+        }
+
         const data = context.getImageData(0, 0, width, height).data;
         const pixels = [];
 
@@ -522,7 +1042,9 @@
       }
 
       function makeColorId(index) {
-        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        // The UI allows at most 32 colors. Keep every symbol to one printable
+        // character so it remains legible inside a tiny PDF bead cell.
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
         if (index < alphabet.length) {
           return alphabet[index];
         }
@@ -530,19 +1052,65 @@
       }
 
       // ---------- geometry.js ----------
+      // Kept as a separate, swappable module: today it supports a rectangular grid
+      // with optional half-bead row offset (mosaic/brick), mirror symmetry, and a
+      // symmetric per-row taper (staircase narrowing). Real herdan-specific rules
+      // (twin strips, fringe, exact tapering steps) can replace this once a
+      // beadwork expert supplies exact specs.
       function createGeometry(config) {
-        const width = clampInteger(config.width, 1, 500);
-        const height = clampInteger(config.height, 1, 800);
+        const requestedWidth = clampInteger(config.width, 1, 500);
+        const requestedHeight = clampInteger(config.height, 1, 800);
         const offsetMode = config.offsetMode || "none";
         const symmetry = config.symmetry || "none";
+        const referenceShape = config.referenceShape && config.referenceShape.detected ? config.referenceShape : null;
+        const height = referenceShape ? referenceShape.gridHeight : requestedHeight;
+        const taperStartRow = clampInteger(config.taperStartRow, 0, height);
+        const taperEndRow = clampInteger(config.taperEndRow, 0, height);
+        const width = requestedWidth;
+        const taperFinalWidth = clampInteger(config.taperFinalWidth, 0, width);
+        const twinStripEnabled = Boolean(config.twinStripEnabled);
+
+        let cells;
+        let calibration = null;
+        if (twinStripEnabled && referenceShape) {
+          cells = buildDetectedShapeCells(referenceShape, width, height, offsetMode);
+        } else if (twinStripEnabled) {
+          const mergeRow = clampInteger(config.mergeRow, 1, height);
+          const tipEndRow = clampInteger(config.tipEndRow, 1, mergeRow);
+          const mergeStartRow = clampInteger(config.mergeStartRow, tipEndRow, mergeRow);
+          // Strip width is derived from the total width and gap percentage, not
+          // entered directly - this guarantees strip + gap + strip always equals
+          // the full width exactly, so there is never leftover unused/gray margin
+          // on either side (which happened when strip width was a free-standing
+          // number that didn't happen to add up to the full width).
+          const gapPercent = Math.max(0, Math.min(40, Number.parseFloat(config.gapPercent) || 0));
+          const gapWidth = Math.round(width * (gapPercent / 100));
+          const stripWidth = Math.max(1, Math.floor((width - gapWidth) / 2));
+          cells = buildTwinStripCells(width, height, offsetMode, {
+            tipEndRow,
+            mergeStartRow,
+            mergeRow,
+            stripWidth,
+            gapWidth,
+            taperStartRow,
+            taperEndRow,
+            taperFinalWidth,
+          });
+        } else {
+          const rowWidths = computeRowWidths(width, height, taperStartRow, taperEndRow, taperFinalWidth);
+          cells = buildCells(width, height, offsetMode, rowWidths);
+        }
 
         return {
-          type: "rectangular",
+          type: twinStripEnabled ? "twin-strip" : "rectangular",
           width,
           height,
           offsetMode,
           symmetry,
-          cells: buildCells(width, height, offsetMode),
+          cells,
+          calibration,
+          baseHeight: referenceShape ? referenceShape.targetHeight : height,
+          extraRows: referenceShape ? referenceShape.extraRows : 0,
           normalizeColorIndex: (x) => {
             if (symmetry !== "mirror-x") {
               return x;
@@ -552,18 +1120,175 @@
         };
       }
 
-      function buildCells(width, height, offsetMode) {
+      function buildDetectedShapeCells(shape, width, height, offsetMode) {
+        const sourceWidth = shape.analysisWidth;
+        const stride = sourceWidth + 1;
+        const crop = shape.crop;
+        const cropWidth = crop.right - crop.left + 1;
+        const cropHeight = crop.bottom - crop.top + 1;
+        const active = new Uint8Array(width * height);
+
+        const areaSum = (x0, y0, x1, y1) => {
+          const left = Math.max(0, Math.min(sourceWidth, x0));
+          const top = Math.max(0, Math.min(shape.analysisHeight, y0));
+          const right = Math.max(left + 1, Math.min(sourceWidth, x1));
+          const bottom = Math.max(top + 1, Math.min(shape.analysisHeight, y1));
+          return shape.integral[bottom * stride + right]
+            - shape.integral[top * stride + right]
+            - shape.integral[bottom * stride + left]
+            + shape.integral[top * stride + left];
+        };
+
+        for (let y = 0; y < height; y += 1) {
+          const sy0 = Math.floor(crop.top + (y / height) * cropHeight);
+          const sy1 = Math.ceil(crop.top + ((y + 1) / height) * cropHeight);
+          for (let x = 0; x < width; x += 1) {
+            const sx0 = Math.floor(crop.left + (x / width) * cropWidth);
+            const sx1 = Math.ceil(crop.left + ((x + 1) / width) * cropWidth);
+            const count = areaSum(sx0, sy0, sx1, sy1);
+            const area = Math.max(1, (sx1 - sx0) * (sy1 - sy0));
+            active[y * width + x] = count / area >= 0.045 ? 1 : 0;
+          }
+        }
+
+        // Fill only holes enclosed by the beadwork. The open space between the
+        // two upper strips remains connected to the canvas edge and stays empty.
+        const outside = new Uint8Array(active.length);
+        const queue = [];
+        const enqueue = (x, y) => {
+          if (x < 0 || x >= width || y < 0 || y >= height) return;
+          const index = y * width + x;
+          if (active[index] || outside[index]) return;
+          outside[index] = 1;
+          queue.push(index);
+        };
+        for (let x = 0; x < width; x += 1) {
+          enqueue(x, 0);
+          enqueue(x, height - 1);
+        }
+        for (let y = 0; y < height; y += 1) {
+          enqueue(0, y);
+          enqueue(width - 1, y);
+        }
+        for (let head = 0; head < queue.length; head += 1) {
+          const index = queue[head];
+          const x = index % width;
+          const y = Math.floor(index / width);
+          enqueue(x - 1, y);
+          enqueue(x + 1, y);
+          enqueue(x, y - 1);
+          enqueue(x, y + 1);
+        }
+
         const cells = [];
         for (let y = 0; y < height; y += 1) {
           const rowOffset = getRowOffset(y, offsetMode);
           for (let x = 0; x < width; x += 1) {
+            const index = y * width + x;
             cells.push({
               x,
               y,
               row: y + 1,
               column: x + 1,
               offset: rowOffset,
-              active: true,
+              active: Boolean(active[index] || !outside[index]),
+            });
+          }
+        }
+        return cells;
+      }
+
+      // Two pointed strips (starting from a single bead each) grow to a fixed
+      // width, run in parallel with a gap between them, then converge and merge
+      // into one full-width body — matching the twin-tip herdan tops seen in real
+      // reference photos. The body itself can still use the same taper as the
+      // rectangle mode, so the bottom can narrow into a fringe.
+      function buildTwinStripCells(width, height, offsetMode, config) {
+        const { tipEndRow, mergeStartRow, mergeRow, stripWidth, gapWidth, taperStartRow, taperEndRow, taperFinalWidth } = config;
+        const center = width / 2;
+        const bodyHeight = Math.max(1, height - mergeRow + 1);
+        const bodyTaperStart = taperStartRow > mergeRow ? taperStartRow - mergeRow + 1 : 0;
+        const bodyTaperEnd = taperEndRow > mergeRow ? taperEndRow - mergeRow + 1 : 0;
+        const bodyRowWidths = computeRowWidths(width, bodyHeight, bodyTaperStart, bodyTaperEnd, taperFinalWidth);
+
+        const cells = [];
+        for (let y = 0; y < height; y += 1) {
+          const row = y + 1;
+          const rowOffset = getRowOffset(y, offsetMode);
+
+          if (row >= mergeRow) {
+            const bodyIndex = Math.min(bodyRowWidths.length - 1, row - mergeRow);
+            const rowWidth = bodyRowWidths[bodyIndex];
+            const inset = (width - rowWidth) / 2;
+            for (let x = 0; x < width; x += 1) {
+              cells.push({ x, y, row, column: x + 1, offset: rowOffset, active: x >= inset && x < inset + rowWidth });
+            }
+            continue;
+          }
+
+          let currentStripWidth;
+          let currentGap;
+          if (row <= tipEndRow) {
+            const progress = tipEndRow > 1 ? (row - 1) / (tipEndRow - 1) : 1;
+            currentStripWidth = Math.max(1, Math.round(1 + progress * (stripWidth - 1)));
+            currentGap = gapWidth;
+          } else if (row < mergeStartRow) {
+            currentStripWidth = stripWidth;
+            currentGap = gapWidth;
+          } else {
+            const progress = mergeRow > mergeStartRow ? (row - mergeStartRow) / (mergeRow - mergeStartRow) : 1;
+            currentGap = Math.max(0, Math.round(gapWidth * (1 - progress)));
+            currentStripWidth = Math.round((width - currentGap) / 2);
+          }
+
+          const leftEnd = center - currentGap / 2;
+          const leftStart = leftEnd - currentStripWidth;
+          const rightStart = center + currentGap / 2;
+          const rightEnd = rightStart + currentStripWidth;
+
+          for (let x = 0; x < width; x += 1) {
+            const active = (x >= leftStart && x < leftEnd) || (x >= rightStart && x < rightEnd);
+            cells.push({ x, y, row, column: x + 1, offset: rowOffset, active });
+          }
+        }
+        return cells;
+      }
+
+      function computeRowWidths(baseWidth, height, taperStartRow, taperEndRow, taperFinalWidth) {
+        const widths = new Array(height).fill(baseWidth);
+        const taperActive = taperStartRow > 0 && taperEndRow > taperStartRow && taperFinalWidth > 0 && taperFinalWidth < baseWidth;
+        if (!taperActive) {
+          return widths;
+        }
+        for (let y = 0; y < height; y += 1) {
+          const row = y + 1;
+          if (row < taperStartRow) {
+            widths[y] = baseWidth;
+          } else if (row >= taperEndRow) {
+            widths[y] = taperFinalWidth;
+          } else {
+            const progress = (row - taperStartRow) / (taperEndRow - taperStartRow);
+            widths[y] = Math.round(baseWidth - progress * (baseWidth - taperFinalWidth));
+          }
+        }
+        return widths;
+      }
+
+      function buildCells(width, height, offsetMode, rowWidths) {
+        const cells = [];
+        for (let y = 0; y < height; y += 1) {
+          const rowOffset = getRowOffset(y, offsetMode);
+          const rowWidth = rowWidths[y];
+          const inset = (width - rowWidth) / 2;
+          for (let x = 0; x < width; x += 1) {
+            const active = x >= inset && x < inset + rowWidth;
+            cells.push({
+              x,
+              y,
+              row: y + 1,
+              column: x + 1,
+              offset: rowOffset,
+              active,
             });
           }
         }
@@ -592,17 +1317,25 @@
       function buildPattern({ geometry, colorIndexes, palette, beadsPerGram }) {
         const grid = [];
         const counts = new Map();
+        let activeBeadCount = 0;
 
         for (let y = 0; y < geometry.height; y += 1) {
           const row = [];
           for (let x = 0; x < geometry.width; x += 1) {
+            const cellMeta = geometry.cells[y * geometry.width + x];
+            if (!cellMeta.active) {
+              row.push({ x, y, active: false });
+              continue;
+            }
             const sourceX = geometry.normalizeColorIndex(x, colorIndexes);
             const colorIndex = colorIndexes[y * geometry.width + sourceX];
             const color = palette[colorIndex];
             counts.set(color.id, (counts.get(color.id) || 0) + 1);
+            activeBeadCount += 1;
             row.push({
               x,
               y,
+              active: true,
               colorIndex,
               colorId: color.id,
               rgb: color.rgb,
@@ -614,12 +1347,15 @@
 
         const legend = palette.map((color) => {
           const beadCount = counts.get(color.id) || 0;
+          const catalogMatch = findCatalogMatch(color.rgb);
           return {
             id: color.id,
             rgb: color.rgb,
             hex: rgbToHex(color.rgb),
             beadCount,
             grams: beadsPerGram > 0 ? beadCount / beadsPerGram : 0,
+            catalogCode: catalogMatch ? catalogMatch.code : null,
+            catalogName: catalogMatch ? catalogMatch.name : null,
           };
         });
 
@@ -628,20 +1364,20 @@
           grid,
           palette,
           legend,
-          beadCount: geometry.width * geometry.height,
+          beadCount: activeBeadCount,
         };
       }
 
       function drawPattern(canvas, pattern, zoom) {
         const context = canvas.getContext("2d");
-        const cellSize = Math.max(4, Number.parseInt(zoom, 10) || 10);
-        const beadRadius = Math.max(1.5, cellSize * 0.42);
+        const cellWidth = Math.max(4, Number.parseInt(zoom, 10) || 10);
+        const cellHeight = cellWidth;
         const rowLabelWidth = 42;
         const columnLabelHeight = 32;
-        const offsetPixels = cellSize * 0.5;
+        const offsetPixels = cellWidth * 0.5;
         const hasOffsets = pattern.geometry.offsetMode !== "none";
-        const width = rowLabelWidth + pattern.geometry.width * cellSize + (hasOffsets ? offsetPixels : 0) + 18;
-        const height = columnLabelHeight + pattern.geometry.height * cellSize + 18;
+        const width = rowLabelWidth + pattern.geometry.width * cellWidth + (hasOffsets ? offsetPixels : 0) + 18;
+        const height = columnLabelHeight + pattern.geometry.height * cellHeight + 18;
 
         canvas.width = width;
         canvas.height = height;
@@ -656,31 +1392,34 @@
         context.fillStyle = "#5f574d";
         for (let x = 0; x < pattern.geometry.width; x += 1) {
           if (x % 5 === 0 || x === pattern.geometry.width - 1) {
-            context.fillText(String(x + 1), rowLabelWidth + x * cellSize + cellSize / 2, 16);
+            context.fillText(String(x + 1), rowLabelWidth + x * cellWidth + cellWidth / 2, 16);
           }
         }
 
         for (let y = 0; y < pattern.geometry.height; y += 1) {
-          const yCenter = columnLabelHeight + y * cellSize + cellSize / 2;
+          const yCenter = columnLabelHeight + y * cellHeight + cellHeight / 2;
           if (y % 5 === 0 || y === pattern.geometry.height - 1) {
             context.fillText(String(y + 1), 20, yCenter);
           }
 
           pattern.grid[y].forEach((cell) => {
-            const xCenter = rowLabelWidth + (cell.x + pattern.geometry.cells[y * pattern.geometry.width + cell.x].offset) * cellSize + cellSize / 2;
-            context.beginPath();
+            if (!cell.active) {
+              return;
+            }
+            const xLeft = rowLabelWidth + (cell.x + pattern.geometry.cells[y * pattern.geometry.width + cell.x].offset) * cellWidth;
+            const yTop = columnLabelHeight + y * cellHeight;
+            const xCenter = xLeft + cellWidth / 2;
             context.fillStyle = cell.hex;
-            context.strokeStyle = "rgba(31, 35, 32, 0.55)";
-            context.lineWidth = 0.75;
-            context.arc(xCenter, yCenter, beadRadius, 0, Math.PI * 2);
-            context.fill();
-            context.stroke();
+            context.fillRect(xLeft, yTop, cellWidth, cellHeight);
+            context.strokeStyle = "rgba(20, 20, 20, 0.8)";
+            context.lineWidth = Math.max(0.5, Math.min(1, cellWidth * 0.08));
+            context.strokeRect(xLeft + context.lineWidth / 2, yTop + context.lineWidth / 2, cellWidth - context.lineWidth, cellHeight - context.lineWidth);
 
             const label = cell.colorId;
-            let fontSize = Math.max(1, Math.min(Math.floor(cellSize * 0.5), Math.floor(beadRadius * 1.6)));
+            let fontSize = Math.max(2, Math.floor(cellWidth * 0.58));
             context.font = `${fontSize}px system-ui, sans-serif`;
             let textWidth = context.measureText(label).width;
-            const maxTextWidth = beadRadius * 1.7;
+            const maxTextWidth = cellWidth * 0.82;
             while (textWidth > maxTextWidth && fontSize > 1) {
               fontSize -= 1;
               context.font = `${fontSize}px system-ui, sans-serif`;
@@ -702,18 +1441,26 @@
         const pageWidth = 842;
         const pageHeight = 595;
         const margin = 28;
-        const legendWidth = 230;
+        const legendWidth = 260;
         const gridWidth = pageWidth - margin * 3 - legendWidth;
         const gridHeight = pageHeight - margin * 2 - 52;
-        const cellSize = Math.min(gridWidth / pattern.geometry.width, gridHeight / pattern.geometry.height);
+        const cellWidth = Math.min(gridWidth / pattern.geometry.width, gridHeight / pattern.geometry.height);
+        const cellHeight = cellWidth;
         const originX = margin + 26;
         const originY = margin + 44;
         const commands = [];
 
-        commands.push(text(28, pageHeight - 30, 18, "Herdan bead pattern"));
-        commands.push(text(28, pageHeight - 50, 10, `${pattern.geometry.width} x ${pattern.geometry.height} beads, ${pattern.beadCount} total beads`));
+        const isAsciiSafe = (value) => /^[\x00-\x7F]*$/.test(value);
+        const brand = pattern.brand && isAsciiSafe(pattern.brand) ? pattern.brand : "";
+        const title = brand ? `Herdan bead pattern - ${brand}` : "Herdan bead pattern";
 
-        drawGrid(commands, pattern, originX, originY, cellSize, pageHeight);
+        commands.push(text(28, pageHeight - 30, 18, title));
+        commands.push(text(28, pageHeight - 50, 10, `${pattern.geometry.width} x ${pattern.geometry.height} beads, ${pattern.beadCount} total beads`));
+        if (pattern.brand && !isAsciiSafe(pattern.brand)) {
+          commands.push(text(28, pageHeight - 64, 7, "(signature omitted - PDF base font has no Cyrillic glyphs)"));
+        }
+
+        drawGrid(commands, pattern, originX, originY, cellWidth, cellHeight, pageHeight);
         drawLegend(commands, pattern, pageWidth - margin - legendWidth + 8, pageHeight - margin - 10);
 
         const pdf = buildPdf(commands.join("\n"), pageWidth, pageHeight);
@@ -723,26 +1470,31 @@
         link.click();
       }
 
-      function drawGrid(commands, pattern, originX, originY, cellSize, pageHeight) {
-        const radius = Math.max(1.4, cellSize * 0.42);
+      function drawGrid(commands, pattern, originX, originY, cellWidth, cellHeight, pageHeight) {
         commands.push(strokeColor([80, 80, 80]));
         commands.push(lineWidth(0.25));
 
         for (let y = 0; y < pattern.geometry.height; y += 1) {
           const rowOffset = getRowOffset(y, pattern.geometry.offsetMode);
-          const yTop = pageHeight - originY - (y + 1) * cellSize;
+          const yTop = pageHeight - originY - (y + 1) * cellHeight;
           if (y % 5 === 0 || y === pattern.geometry.height - 1) {
-            commands.push(text(originX - 22, yTop + cellSize * 0.35, 6, String(y + 1)));
+            commands.push(text(originX - 22, yTop + cellHeight * 0.35, 6, String(y + 1)));
           }
 
           for (let x = 0; x < pattern.geometry.width; x += 1) {
             const cell = pattern.grid[y][x];
-            const cx = originX + (x + rowOffset) * cellSize + cellSize / 2;
-            const cy = yTop + cellSize / 2;
+            if (!cell.active) {
+              continue;
+            }
+            const xLeft = originX + (x + rowOffset) * cellWidth;
+            const cx = xLeft + cellWidth / 2;
+            const cy = yTop + cellHeight / 2;
             commands.push(fillColor(cell.rgb));
-            commands.push(circle(cx, cy, radius));
+            commands.push(filledStrokedRect(xLeft, yTop, cellWidth, cellHeight));
 
-            const fontSize = fitHelveticaFontSize(cell.colorId, radius);
+            // Every active bead must carry its legend letter in the PDF. The old
+            // 2.5pt cutoff silently removed all letters from a 169/170-row page.
+            const fontSize = Math.max(1.8, fitHelveticaFontSize(cell.colorId, cellWidth / 2));
             commands.push(fillColor(readableRgb(cell.rgb)));
             commands.push(text(cx - fontSize * 0.32, cy - fontSize * 0.32, fontSize, cell.colorId));
           }
@@ -750,7 +1502,7 @@
 
         commands.push(strokeColor([95, 95, 95]));
         for (let x = 0; x <= pattern.geometry.width; x += 5) {
-          const labelX = originX + x * cellSize;
+          const labelX = originX + x * cellWidth;
           commands.push(text(labelX, pageHeight - originY + 10, 6, String(Math.min(x + 1, pattern.geometry.width))));
         }
       }
@@ -758,17 +1510,17 @@
       function drawLegend(commands, pattern, x, topY) {
         commands.push(fillColor([31, 35, 32]));
         commands.push(text(x, topY, 12, "Color legend"));
-        commands.push(text(x, topY - 16, 8, "ID   Color       Beads     Grams"));
+        commands.push(text(x, topY - 16, 7, "ID  Preciosa  Beads   Grams"));
 
         pattern.legend.forEach((item, index) => {
           const y = topY - 36 - index * 18;
           commands.push(fillColor(item.rgb));
-          commands.push(rect(x + 28, y - 4, 12, 12));
+          commands.push(rect(x + 22, y - 4, 12, 12));
           commands.push(fillColor([31, 35, 32]));
           commands.push(text(x, y, 8, item.id));
-          commands.push(text(x + 52, y, 8, `${item.hex}`));
-          commands.push(text(x + 112, y, 8, String(item.beadCount)));
-          commands.push(text(x + 162, y, 8, item.grams.toFixed(2)));
+          commands.push(text(x + 40, y, 7, item.catalogCode || "-"));
+          commands.push(text(x + 100, y, 7, String(item.beadCount)));
+          commands.push(text(x + 150, y, 7, item.grams.toFixed(2)));
         });
       }
 
@@ -801,8 +1553,6 @@
       }
 
       function fitHelveticaFontSize(label, radius) {
-        // Helvetica capital letters average ~0.66em advance width; back-solve the
-        // largest font size whose rendered width still fits inside the bead.
         const averageCharWidthEm = 0.66;
         const maxTextWidth = radius * 1.7;
         let fontSize = Math.min(radius * 1.6, 12);
@@ -829,18 +1579,8 @@
         return `${fixed(x)} ${fixed(y)} ${fixed(width)} ${fixed(height)} re f`;
       }
 
-      function circle(cx, cy, radius) {
-        const k = 0.5522847498;
-        const ox = radius * k;
-        const oy = radius * k;
-        return [
-          `${fixed(cx + radius)} ${fixed(cy)} m`,
-          `${fixed(cx + radius)} ${fixed(cy + oy)} ${fixed(cx + ox)} ${fixed(cy + radius)} ${fixed(cx)} ${fixed(cy + radius)} c`,
-          `${fixed(cx - ox)} ${fixed(cy + radius)} ${fixed(cx - radius)} ${fixed(cy + oy)} ${fixed(cx - radius)} ${fixed(cy)} c`,
-          `${fixed(cx - radius)} ${fixed(cy - oy)} ${fixed(cx - ox)} ${fixed(cy - radius)} ${fixed(cx)} ${fixed(cy - radius)} c`,
-          `${fixed(cx + ox)} ${fixed(cy - radius)} ${fixed(cx + radius)} ${fixed(cy - oy)} ${fixed(cx + radius)} ${fixed(cy)} c`,
-          "B",
-        ].join(" ");
+      function filledStrokedRect(x, y, width, height) {
+        return `${fixed(x)} ${fixed(y)} ${fixed(width)} ${fixed(height)} re B`;
       }
 
       function readableRgb(rgb) {
@@ -863,6 +1603,8 @@
         heightInput: document.querySelector("#heightInput"),
         colorInput: document.querySelector("#colorInput"),
         beadsPerGramInput: document.querySelector("#beadsPerGramInput"),
+        blurInput: document.querySelector("#blurInput"),
+        brandInput: document.querySelector("#brandInput"),
         offsetInput: document.querySelector("#offsetInput"),
         symmetryInput: document.querySelector("#symmetryInput"),
         generateButton: document.querySelector("#generateButton"),
@@ -872,6 +1614,9 @@
         targetHeightCm: document.querySelector("#targetHeightCm"),
         beadWidthMm: document.querySelector("#beadWidthMm"),
         beadHeightMm: document.querySelector("#beadHeightMm"),
+        catalogList: document.querySelector("#catalogList"),
+        catalogImportInput: document.querySelector("#catalogImportInput"),
+        catalogImportButton: document.querySelector("#catalogImportButton"),
         status: document.querySelector("#status"),
         canvas: document.querySelector("#patternCanvas"),
         zoomInput: document.querySelector("#zoomInput"),
@@ -881,6 +1626,21 @@
 
       let uploadedImage = null;
       let currentPattern = null;
+      let detectedReferenceShape = null;
+
+      function calibrateUploadedPhoto() {
+        if (!uploadedImage) return false;
+        const calibrationWidth = clampInteger(elements.widthInput.value, 8, 500);
+        const targetHeight = clampInteger(elements.heightInput.value, 8, 800);
+        const beadWidthMm = Number.parseFloat(elements.beadWidthMm.value) || 2.3;
+        const beadHeightMm = Number.parseFloat(elements.beadHeightMm.value) || 1.7;
+        detectedReferenceShape = detectTwinStripGeometry(uploadedImage, calibrationWidth, targetHeight, beadHeightMm / beadWidthMm);
+        elements.generateButton.disabled = !detectedReferenceShape.detected;
+        if (!detectedReferenceShape.detected) {
+          return false;
+        }
+        return true;
+      }
 
       elements.imageInput.addEventListener("change", async (event) => {
         const file = event.target.files && event.target.files[0];
@@ -890,11 +1650,24 @@
 
         try {
           uploadedImage = await loadImage(file);
-          elements.generateButton.disabled = false;
-          setStatus(`Завантажено ${file.name}. Оберіть налаштування та згенеруйте.`);
+          if (calibrateUploadedPhoto()) {
+            setStatus(`Завантажено ${file.name}. Повний гердан знайдено автоматично.`);
+          } else {
+            setStatus(`Завантажено ${file.name}, але не вдалося відокремити гердан від фону.`);
+          }
         } catch (error) {
           setStatus("Не вдалося прочитати це зображення. Спробуйте файл PNG або JPG.");
         }
+      });
+
+      elements.widthInput.addEventListener("change", () => {
+        if (uploadedImage) calibrateUploadedPhoto();
+      });
+
+      [elements.heightInput, elements.beadWidthMm, elements.beadHeightMm].forEach((input) => {
+        input.addEventListener("change", () => {
+          if (uploadedImage) calibrateUploadedPhoto();
+        });
       });
 
       elements.generateButton.addEventListener("click", () => {
@@ -940,41 +1713,139 @@
         setStatus(`Розраховано ${beadsWide} x ${beadsTall} бісеринок із ${widthCm}см x ${heightCm}см при ${beadWidthMm}мм x ${beadHeightMm}мм на бісерину.`);
       });
 
+      elements.catalogImportButton.addEventListener("click", () => {
+        const entries = parseCatalogImportLines(elements.catalogImportInput.value);
+        if (entries.length === 0) {
+          setStatus("Не знайдено жодного коректного рядка у форматі код,hex,назва.");
+          return;
+        }
+        entries.forEach((entry) => {
+          const existingIndex = PRECIOSA_CATALOG.findIndex((item) => item.code === entry.code);
+          if (existingIndex >= 0) {
+            PRECIOSA_CATALOG[existingIndex] = entry;
+          } else {
+            PRECIOSA_CATALOG.push(entry);
+          }
+        });
+        elements.catalogImportInput.value = "";
+        renderCatalogList();
+        if (currentPattern) {
+          currentPattern.legend.forEach((item) => {
+            const match = findCatalogMatch(item.rgb);
+            item.catalogCode = match ? match.code : null;
+            item.catalogName = match ? match.name : null;
+          });
+          renderPattern();
+        }
+        setStatus(`Додано/оновлено ${entries.length} колір(и) у каталозі.`);
+      });
+
+      function renderCatalogList() {
+        elements.catalogList.innerHTML = "";
+        PRECIOSA_CATALOG.forEach((entry) => {
+          const row = document.createElement("div");
+          row.className = "catalog-row";
+          row.innerHTML = `
+            <span class="catalog-swatch" style="background: ${entry.hex}"></span>
+            <strong>${entry.code}</strong>
+            <span>${entry.name || ""}</span>
+          `;
+          elements.catalogList.appendChild(row);
+        });
+      }
+
+      function overridePaletteColor(colorId, hexValue) {
+        if (!currentPattern) {
+          return;
+        }
+        const rgb = hexToRgb(hexValue);
+        const paletteEntry = currentPattern.palette.find((color) => color.id === colorId);
+        if (paletteEntry) {
+          paletteEntry.rgb = rgb;
+        }
+        currentPattern.grid.forEach((row) => {
+          row.forEach((cell) => {
+            if (cell.active && cell.colorId === colorId) {
+              cell.rgb = rgb;
+              cell.hex = hexValue;
+            }
+          });
+        });
+        const legendItem = currentPattern.legend.find((item) => item.id === colorId);
+        if (legendItem) {
+          legendItem.rgb = rgb;
+          legendItem.hex = hexValue;
+          const match = findCatalogMatch(rgb);
+          legendItem.catalogCode = match ? match.code : null;
+          legendItem.catalogName = match ? match.name : null;
+        }
+        renderPattern();
+      }
+
       function generatePattern() {
         const geometry = createGeometry({
           width: elements.widthInput.value,
           height: elements.heightInput.value,
           offsetMode: elements.offsetInput.value,
           symmetry: elements.symmetryInput.value,
+          taperStartRow: 0,
+          taperEndRow: 0,
+          taperFinalWidth: 0,
+          twinStripEnabled: true,
+          referenceShape: detectedReferenceShape,
         });
-        const pixels = resizeImageToPixels(uploadedImage, geometry.width, geometry.height);
+        const pixels = resizeImageToPixels(
+          uploadedImage,
+          geometry.width,
+          geometry.height,
+          "cover",
+          Number.parseFloat(elements.blurInput.value) || 0,
+          detectedReferenceShape,
+        );
         const palette = quantizeMedianCut(pixels, elements.colorInput.value);
         const colorIndexes = mapPixelsToPalette(pixels, palette);
         const beadsPerGram = Number.parseFloat(elements.beadsPerGramInput.value) || 1;
+        const beadWidthMm = Number.parseFloat(elements.beadWidthMm.value) || 2.3;
+        const beadHeightMm = Number.parseFloat(elements.beadHeightMm.value) || 1.7;
 
-        return buildPattern({
+        const pattern = buildPattern({
           geometry,
           colorIndexes,
           palette,
           beadsPerGram,
         });
+        pattern.aspectRatio = beadHeightMm / beadWidthMm;
+        pattern.brand = (elements.brandInput.value || "").trim();
+        return pattern;
       }
 
       function renderPattern() {
         drawPattern(elements.canvas, currentPattern, elements.zoomInput.value);
-        elements.patternMeta.textContent = `${currentPattern.geometry.width} x ${currentPattern.geometry.height} бісеринок, ${currentPattern.legend.length} кольорів`;
+        const calibrationText = currentPattern.geometry.calibration
+          ? `, чорна лінія ${currentPattern.geometry.calibration.span} (ряд ${currentPattern.geometry.calibration.row})`
+          : "";
+        elements.patternMeta.textContent = `${currentPattern.geometry.width} x ${currentPattern.geometry.height} бісеринок${calibrationText}, ${currentPattern.beadCount} активних, ${currentPattern.legend.length} кольорів`;
         elements.legend.innerHTML = "";
         elements.legend.className = "legend-list";
 
         currentPattern.legend.forEach((item) => {
           const row = document.createElement("div");
           row.className = "legend-row";
+          const catalogText = item.catalogCode
+            ? `Preciosa ${item.catalogCode}${item.catalogName ? " (" + item.catalogName + ")" : ""}`
+            : "не в каталозі";
           row.innerHTML = `
-            <span class="swatch" style="background: ${item.hex}"></span>
+            <input type="color" class="legend-color-input" data-color-id="${item.id}" value="${item.hex}" title="Замінити колір вручну">
             <strong>${item.id}</strong>
-            <span>${item.hex} - ${item.beadCount} бісерин - ${item.grams.toFixed(2)} г</span>
+            <span>${item.hex} · ${catalogText} · ${item.beadCount} бісерин · ${item.grams.toFixed(2)} г</span>
           `;
           elements.legend.appendChild(row);
+        });
+
+        elements.legend.querySelectorAll(".legend-color-input").forEach((input) => {
+          input.addEventListener("input", (event) => {
+            overridePaletteColor(event.target.dataset.colorId, event.target.value);
+          });
         });
       }
 
@@ -995,6 +1866,8 @@
       function setStatus(message) {
         elements.status.textContent = message;
       }
+
+      renderCatalogList();
     </script>
   </body>
 </html>

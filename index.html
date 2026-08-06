@@ -1371,7 +1371,10 @@
       function drawPattern(canvas, pattern, zoom) {
         const context = canvas.getContext("2d");
         const cellWidth = Math.max(4, Number.parseInt(zoom, 10) || 10);
-        const cellHeight = cellWidth;
+        const aspectRatio = pattern.aspectRatio || (1.7 / 2.3);
+        const cellHeight = cellWidth * aspectRatio;
+        const beadRx = Math.max(1.5, cellWidth * 0.46);
+        const beadRy = Math.max(1.2, cellHeight * 0.46);
         const rowLabelWidth = 42;
         const columnLabelHeight = 32;
         const offsetPixels = cellWidth * 0.5;
@@ -1406,20 +1409,21 @@
             if (!cell.active) {
               return;
             }
-            const xLeft = rowLabelWidth + (cell.x + pattern.geometry.cells[y * pattern.geometry.width + cell.x].offset) * cellWidth;
-            const yTop = columnLabelHeight + y * cellHeight;
-            const xCenter = xLeft + cellWidth / 2;
+            const xCenter = rowLabelWidth + (cell.x + pattern.geometry.cells[y * pattern.geometry.width + cell.x].offset) * cellWidth + cellWidth / 2;
+            context.beginPath();
             context.fillStyle = cell.hex;
-            context.fillRect(xLeft, yTop, cellWidth, cellHeight);
-            context.strokeStyle = "rgba(20, 20, 20, 0.8)";
-            context.lineWidth = Math.max(0.5, Math.min(1, cellWidth * 0.08));
-            context.strokeRect(xLeft + context.lineWidth / 2, yTop + context.lineWidth / 2, cellWidth - context.lineWidth, cellHeight - context.lineWidth);
+            context.strokeStyle = "rgba(31, 35, 32, 0.55)";
+            context.lineWidth = 0.75;
+            context.ellipse(xCenter, yCenter, beadRx, beadRy, 0, 0, Math.PI * 2);
+            context.fill();
+            context.stroke();
 
             const label = cell.colorId;
-            let fontSize = Math.max(2, Math.floor(cellWidth * 0.58));
+            const limitingRadius = Math.min(beadRx, beadRy);
+            let fontSize = Math.max(1, Math.floor(limitingRadius * 1.5));
             context.font = `${fontSize}px system-ui, sans-serif`;
             let textWidth = context.measureText(label).width;
-            const maxTextWidth = cellWidth * 0.82;
+            const maxTextWidth = limitingRadius * 1.7;
             while (textWidth > maxTextWidth && fontSize > 1) {
               fontSize -= 1;
               context.font = `${fontSize}px system-ui, sans-serif`;

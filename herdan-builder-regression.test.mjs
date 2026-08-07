@@ -21,6 +21,18 @@ function extractFunction(name) {
 const sandbox = {};
 vm.runInNewContext(`${extractFunction("findPrimaryHerdanBounds")}; this.findPrimaryHerdanBounds = findPrimaryHerdanBounds;`, sandbox);
 
+const geometrySandbox = {};
+vm.runInNewContext(
+  `${extractFunction("median")};
+   ${extractFunction("rowRuns")};
+   ${extractFunction("findCentralPendantAnchor")};
+   ${extractFunction("clampInteger")};
+   ${extractFunction("calculateDetectedGrid")};
+   this.findCentralPendantAnchor = findCentralPendantAnchor;
+   this.calculateDetectedGrid = calculateDetectedGrid;`,
+  geometrySandbox,
+);
+
 const width = 120;
 const height = 180;
 const mask = new Uint8Array(width * height);
@@ -44,12 +56,73 @@ assert.deepEqual(
   "The complete centered herdan must win over page decorations and lower chart pages",
 );
 
-assert.match(html, /const width = requestedWidth;/, "Requested width must remain exact");
+// Width 61 belongs to the stable central pendant, not to the two upper strips
+// and their gap. Detached side decorations must not enlarge that calibration.
+const pendantMask = new Uint8Array(width * height);
+const fillPendant = (left, top, right, bottom) => {
+  for (let y = top; y <= bottom; y += 1) {
+    for (let x = left; x <= right; x += 1) pendantMask[y * width + x] = 1;
+  }
+};
+fillPendant(25, 10, 44, 69);
+fillPendant(75, 10, 94, 69);
+fillPendant(30, 70, 90, 129); // exactly 61 cells wide
+fillPendant(5, 90, 14, 109); // side decoration
+fillPendant(106, 90, 115, 109); // side decoration
+for (let y = 130; y <= 150; y += 1) {
+  const inset = y - 129;
+  fillPendant(30 + inset, y, 90 - inset, y);
+}
+
+const pendantAnchor = geometrySandbox.findCentralPendantAnchor(
+  pendantMask,
+  width,
+  { left: 0, top: 0, right: width - 1, bottom: height - 1 },
+);
+assert.equal(pendantAnchor.span, 61, "The central pendant must define width 61");
+assert.ok(pendantAnchor.y >= 70 && pendantAnchor.y <= 129, "The calibration row must be inside the central pendant");
+
+const detectedGrid = geometrySandbox.calculateDetectedGrid({
+  calibrationWidth: 61,
+  bodyHeight: 170,
+  fringeLength: 45,
+  cropWidth: 75,
+  cropHeight: 215,
+  pendantSpan: 61,
+  cellAspectRatio: 1,
+});
+assert.deepEqual(
+  JSON.parse(JSON.stringify(detectedGrid)),
+  {
+    gridWidth: 75,
+    gridHeight: 215,
+    bodyHeight: 170,
+    fringeRows: 45,
+    naturalGridHeight: 215,
+    pixelsPerRow: 1,
+  },
+  "The 170-row body and 45-bead fringe must remain separate",
+);
+
+const bodyOnlyGrid = geometrySandbox.calculateDetectedGrid({
+  calibrationWidth: 61,
+  bodyHeight: 170,
+  fringeLength: 0,
+  cropWidth: 61,
+  cropHeight: 170,
+  pendantSpan: 61,
+  cellAspectRatio: 1,
+});
+assert.equal(bodyOnlyGrid.gridHeight, 170, "Setting the fringe to zero must keep an exact 170-row body");
+assert.equal(bodyOnlyGrid.fringeRows, 0, "No fringe rows may be added when the field is zero");
+
+assert.match(html, /fringeLengthInput[^]*value="45"/, "The verified 45-bead fringe must be the default");
+assert.match(html, /Максимальна ширина центрального кулона/, "The UI must explain where width 61 is measured");
+assert.match(html, /Довжина тканої основи/, "The UI must separate the body height from the fringe");
 assert.doesNotMatch(html, /for \(let candidateWidth = start;/, "Width must not be silently expanded during calibration");
-assert.match(html, /gridWidth:\s*calibrationWidth/, "Detected output width must equal the entered width");
 assert.match(html, /context\.ellipse\(/, "Generated preview cells must look like oval beads");
 assert.doesNotMatch(extractFunction("drawGrid"), /ellipsePath\(/, "PDF cells must stay square, not oval");
 assert.match(html, /filledStrokedRect\(/, "PDF cells must be filled, bordered squares");
 assert.match(html, /sampleCropBackgroundColor\(/, "The silhouette mask must use the detected pattern page background");
 
-console.log("Herdan extraction and exact 61×170 sizing regression checks passed.");
+console.log("Herdan extraction and central 61 × body 170 + fringe 45 regression checks passed.");

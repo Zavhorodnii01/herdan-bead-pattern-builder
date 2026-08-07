@@ -363,12 +363,16 @@
 
         <div class="control-grid">
           <label>
-            Ширина схеми (точна кількість бісеринок)
+            Максимальна ширина центрального кулона (бісеринок)
             <input id="widthInput" type="number" min="8" max="500" value="61">
           </label>
           <label>
-            Висота схеми (точна кількість рядів)
+            Довжина тканої основи (рядів, без нижніх низок)
             <input id="heightInput" type="number" min="8" max="800" value="170">
+          </label>
+          <label>
+            Найдовша нижня низка (бісеринок)
+            <input id="fringeLengthInput" type="number" min="0" max="300" value="45">
           </label>
           <label>
             Кількість кольорів
@@ -379,6 +383,11 @@
             <input id="beadsPerGramInput" type="number" min="1" max="1000" step="1" value="180">
           </label>
         </div>
+        <p class="hint">
+          61 вимірюється по найширшому місцю центрального тканого кулона. 170 — це довжина тканої
+          основи; нижні підвісні низки рахуються окремо. Для перевіреного зразка найдовша низка має
+          45 бісеринок. Якщо на зображенні низок немає, встановіть 0.
+        </p>
 
         <label>
           Розмиття перед обробкою (px)
@@ -808,6 +817,86 @@
         return runs;
       }
 
+      function findCentralPendantAnchor(mask, width, crop) {
+        const left = Math.max(0, Math.floor(crop.left));
+        const right = Math.min(width - 1, Math.ceil(crop.right));
+        const top = Math.max(0, Math.floor(crop.top));
+        const bottom = Math.min(Math.floor(mask.length / width) - 1, Math.ceil(crop.bottom));
+        const cropWidth = Math.max(1, right - left + 1);
+        const center = (left + right) / 2;
+        const maxHole = Math.max(1, Math.round(cropWidth * 0.006));
+        const candidates = [];
+
+        for (let y = top; y <= bottom; y += 1) {
+          const centralRun = rowRuns(mask, width, y, maxHole)
+            .filter((run) => run.start <= center + maxHole && run.end >= center - maxHole)
+            .sort((a, b) => b.width - a.width)[0];
+          if (centralRun && centralRun.width >= 3) {
+            candidates.push({ y, ...centralRun });
+          }
+        }
+        if (!candidates.length) return null;
+
+        // A woven pendant keeps its maximum central width for many consecutive
+        // rows. The pointed top strips do not cross the centre, the lower point
+        // changes width row by row, and side flowers form detached runs. The
+        // strongest width mode therefore identifies the central pendant without
+        // confusing it with the two straps or with exterior decorations.
+        const binSize = Math.max(2, Math.round(cropWidth * 0.01));
+        const histogram = new Map();
+        candidates.forEach((row) => {
+          const bin = Math.round(row.width / binSize);
+          histogram.set(bin, (histogram.get(bin) || 0) + 1);
+        });
+        const modalBin = [...histogram.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+        const stable = candidates.filter((row) => Math.abs(row.width - modalBin * binSize) <= binSize * 1.5);
+
+        const segments = [];
+        let segment = [];
+        stable.forEach((row) => {
+          if (segment.length && row.y - segment[segment.length - 1].y > 2) {
+            segments.push(segment);
+            segment = [];
+          }
+          segment.push(row);
+        });
+        if (segment.length) segments.push(segment);
+        const plateau = segments.sort((a, b) => b.length - a.length)[0] || stable;
+        const anchorLeft = Math.round(median(plateau.map((row) => row.start)));
+        const anchorRight = Math.round(median(plateau.map((row) => row.end)));
+
+        return {
+          left: anchorLeft,
+          right: anchorRight,
+          y: Math.round(median(plateau.map((row) => row.y))),
+          span: anchorRight - anchorLeft + 1,
+        };
+      }
+
+      function calculateDetectedGrid(config) {
+        const calibrationWidth = clampInteger(config.calibrationWidth, 8, 500);
+        const bodyHeight = clampInteger(config.bodyHeight, 8, 800);
+        const requestedFringe = clampInteger(config.fringeLength, 0, 300);
+        const cropWidth = Math.max(1, Number(config.cropWidth) || 1);
+        const cropHeight = Math.max(1, Number(config.cropHeight) || 1);
+        const pendantSpan = Math.max(1, Number(config.pendantSpan) || cropWidth);
+        const cellAspectRatio = Math.max(0.35, Math.min(2.5, Number(config.cellAspectRatio) || (1.7 / 2.3)));
+        const pixelsPerColumn = pendantSpan / calibrationWidth;
+        const pixelsPerRow = Math.max(0.1, pixelsPerColumn * cellAspectRatio);
+        const naturalGridHeight = Math.max(1, Math.round(cropHeight / pixelsPerRow));
+        const fringeEvidenceThreshold = bodyHeight + Math.max(3, Math.round(requestedFringe * 0.15));
+        const fringeRows = requestedFringe > 0 && naturalGridHeight > fringeEvidenceThreshold ? requestedFringe : 0;
+
+        return {
+          gridWidth: clampInteger(Math.round((cropWidth / pendantSpan) * calibrationWidth), calibrationWidth, 500),
+          gridHeight: clampInteger(bodyHeight + fringeRows, bodyHeight, 1100),
+          bodyHeight,
+          fringeRows,
+          naturalGridHeight,
+          pixelsPerRow,
+        };
+      }
+
       function makeMaskIntegral(mask, width, height) {
         const stride = width + 1;
         const integral = new Uint32Array((height + 1) * stride);
@@ -821,7 +910,7 @@
         return integral;
       }
 
-      function detectTwinStripGeometry(image, calibrationWidth, targetHeight, cellAspectRatio) {
+      function detectTwinStripGeometry(image, calibrationWidth, targetHeight, fringeLength, cellAspectRatio) {
         // Keep enough source resolution that a thin white separation between
         // the herdan and pale page artwork does not disappear while downscaling.
         const scale = Math.min(1, 1200 / image.width, 1800 / image.height);
@@ -838,18 +927,34 @@
         const bounds = findPrimaryHerdanBounds(structureMask, width, height);
         if (!bounds) return { detected: false };
 
-        const padX = Math.max(2, Math.round((bounds.right - bounds.left + 1) * 0.025));
-        const padY = Math.max(2, Math.round((bounds.bottom - bounds.top + 1) * 0.012));
         const safeTargetHeight = clampInteger(targetHeight, 8, 800);
         const safeAspectRatio = Math.max(0.35, Math.min(2.5, Number(cellAspectRatio) || (1.7 / 2.3)));
         const crop = {
-          left: Math.max(0, bounds.left - padX),
-          top: Math.max(0, bounds.top - padY),
-          right: Math.min(width - 1, bounds.right + padX),
-          bottom: Math.min(height - 1, bounds.bottom + padY),
+          left: bounds.left,
+          top: bounds.top,
+          right: bounds.right,
+          bottom: bounds.bottom,
         };
         const background = sampleCropBackgroundColor(data, width, height, crop);
         const mask = buildForegroundMask(data, width, height, background);
+        const pendantAnchor = findCentralPendantAnchor(mask, width, crop) || {
+          left: crop.left,
+          right: crop.right,
+          y: Math.round((crop.top + crop.bottom) / 2),
+          span: crop.right - crop.left + 1,
+        };
+        const cropWidth = crop.right - crop.left + 1;
+        const cropHeight = crop.bottom - crop.top + 1;
+        const detectedGrid = calculateDetectedGrid({
+          calibrationWidth,
+          bodyHeight: safeTargetHeight,
+          fringeLength,
+          cropWidth,
+          cropHeight,
+          pendantSpan: pendantAnchor.span,
+          cellAspectRatio: safeAspectRatio,
+        });
+        const baseEndY = Math.min(crop.bottom, crop.top + detectedGrid.bodyHeight * detectedGrid.pixelsPerRow);
 
         return {
           detected: true,
@@ -859,14 +964,16 @@
           mask,
           integral: makeMaskIntegral(mask, width, height),
           crop,
+          anchor: pendantAnchor,
           calibrationWidth,
-          gridWidth: calibrationWidth,
-          gridHeight: safeTargetHeight,
-          targetHeight: safeTargetHeight,
+          gridWidth: detectedGrid.gridWidth,
+          gridHeight: detectedGrid.gridHeight,
+          targetHeight: detectedGrid.bodyHeight,
           cellAspectRatio: safeAspectRatio,
-          baseEndY: crop.bottom,
-          extraRows: 0,
-          croppedContent: false,
+          baseEndY,
+          extraRows: detectedGrid.fringeRows,
+          naturalGridHeight: detectedGrid.naturalGridHeight,
+          croppedContent: detectedGrid.naturalGridHeight > detectedGrid.gridHeight + 3,
         };
       }
 
@@ -1064,9 +1171,9 @@
         const symmetry = config.symmetry || "none";
         const referenceShape = config.referenceShape && config.referenceShape.detected ? config.referenceShape : null;
         const height = referenceShape ? referenceShape.gridHeight : requestedHeight;
+        const width = referenceShape ? referenceShape.gridWidth : requestedWidth;
         const taperStartRow = clampInteger(config.taperStartRow, 0, height);
         const taperEndRow = clampInteger(config.taperEndRow, 0, height);
-        const width = requestedWidth;
         const taperFinalWidth = clampInteger(config.taperFinalWidth, 0, width);
         const twinStripEnabled = Boolean(config.twinStripEnabled);
 
@@ -1074,6 +1181,16 @@
         let calibration = null;
         if (twinStripEnabled && referenceShape) {
           cells = buildDetectedShapeCells(referenceShape, width, height, offsetMode);
+          const cropHeight = referenceShape.crop.bottom - referenceShape.crop.top + 1;
+          calibration = {
+            span: referenceShape.calibrationWidth,
+            row: clampInteger(
+              Math.round(((referenceShape.anchor.y - referenceShape.crop.top + 0.5) / cropHeight) * height),
+              1,
+              height,
+            ),
+            kind: "central-pendant",
+          };
         } else if (twinStripEnabled) {
           const mergeRow = clampInteger(config.mergeRow, 1, height);
           const tipEndRow = clampInteger(config.tipEndRow, 1, mergeRow);
@@ -1457,9 +1574,12 @@
         const isAsciiSafe = (value) => /^[\x00-\x7F]*$/.test(value);
         const brand = pattern.brand && isAsciiSafe(pattern.brand) ? pattern.brand : "";
         const title = brand ? `Herdan bead pattern - ${brand}` : "Herdan bead pattern";
+        const measurementSummary = pattern.geometry.calibration
+          ? `grid ${pattern.geometry.width} x ${pattern.geometry.height}; pendant width ${pattern.geometry.calibration.span}; body ${pattern.geometry.baseHeight}; fringe ${pattern.geometry.extraRows}`
+          : `${pattern.geometry.width} x ${pattern.geometry.height} beads`;
 
         commands.push(text(28, pageHeight - 30, 18, title));
-        commands.push(text(28, pageHeight - 50, 10, `${pattern.geometry.width} x ${pattern.geometry.height} beads, ${pattern.beadCount} total beads`));
+        commands.push(text(28, pageHeight - 50, 10, `${measurementSummary}; ${pattern.beadCount} total beads`));
         if (pattern.brand && !isAsciiSafe(pattern.brand)) {
           commands.push(text(28, pageHeight - 64, 7, "(signature omitted - PDF base font has no Cyrillic glyphs)"));
         }
@@ -1605,6 +1725,7 @@
         imageInput: document.querySelector("#imageInput"),
         widthInput: document.querySelector("#widthInput"),
         heightInput: document.querySelector("#heightInput"),
+        fringeLengthInput: document.querySelector("#fringeLengthInput"),
         colorInput: document.querySelector("#colorInput"),
         beadsPerGramInput: document.querySelector("#beadsPerGramInput"),
         blurInput: document.querySelector("#blurInput"),
@@ -1636,9 +1757,16 @@
         if (!uploadedImage) return false;
         const calibrationWidth = clampInteger(elements.widthInput.value, 8, 500);
         const targetHeight = clampInteger(elements.heightInput.value, 8, 800);
+        const fringeLength = clampInteger(elements.fringeLengthInput.value, 0, 300);
         const beadWidthMm = Number.parseFloat(elements.beadWidthMm.value) || 2.3;
         const beadHeightMm = Number.parseFloat(elements.beadHeightMm.value) || 1.7;
-        detectedReferenceShape = detectTwinStripGeometry(uploadedImage, calibrationWidth, targetHeight, beadHeightMm / beadWidthMm);
+        detectedReferenceShape = detectTwinStripGeometry(
+          uploadedImage,
+          calibrationWidth,
+          targetHeight,
+          fringeLength,
+          beadHeightMm / beadWidthMm,
+        );
         elements.generateButton.disabled = !detectedReferenceShape.detected;
         if (!detectedReferenceShape.detected) {
           return false;
@@ -1655,7 +1783,13 @@
         try {
           uploadedImage = await loadImage(file);
           if (calibrateUploadedPhoto()) {
-            setStatus(`Завантажено ${file.name}. Повний гердан знайдено автоматично.`);
+            const fringeText = detectedReferenceShape.extraRows > 0
+              ? ` + нижні низки до ${detectedReferenceShape.extraRows} бісеринок`
+              : " без окремих нижніх низок";
+            setStatus(
+              `Завантажено ${file.name}. Центральний кулон = ${detectedReferenceShape.calibrationWidth} бісеринок, `
+              + `ткана основа = ${detectedReferenceShape.targetHeight} рядів${fringeText}.`,
+            );
           } else {
             setStatus(`Завантажено ${file.name}, але не вдалося відокремити гердан від фону.`);
           }
@@ -1668,7 +1802,7 @@
         if (uploadedImage) calibrateUploadedPhoto();
       });
 
-      [elements.heightInput, elements.beadWidthMm, elements.beadHeightMm].forEach((input) => {
+      [elements.heightInput, elements.fringeLengthInput, elements.beadWidthMm, elements.beadHeightMm].forEach((input) => {
         input.addEventListener("change", () => {
           if (uploadedImage) calibrateUploadedPhoto();
         });
@@ -1825,10 +1959,13 @@
 
       function renderPattern() {
         drawPattern(elements.canvas, currentPattern, elements.zoomInput.value);
-        const calibrationText = currentPattern.geometry.calibration
-          ? `, чорна лінія ${currentPattern.geometry.calibration.span} (ряд ${currentPattern.geometry.calibration.row})`
+        const pendantText = currentPattern.geometry.calibration
+          ? `, центральний кулон ${currentPattern.geometry.calibration.span} бісеринок завширшки`
           : "";
-        elements.patternMeta.textContent = `${currentPattern.geometry.width} x ${currentPattern.geometry.height} бісеринок${calibrationText}, ${currentPattern.beadCount} активних, ${currentPattern.legend.length} кольорів`;
+        const fringeText = currentPattern.geometry.extraRows > 0
+          ? `, ткана основа ${currentPattern.geometry.baseHeight} рядів + нижні низки до ${currentPattern.geometry.extraRows} бісеринок`
+          : `, ткана основа ${currentPattern.geometry.baseHeight} рядів`;
+        elements.patternMeta.textContent = `Повна сітка ${currentPattern.geometry.width} x ${currentPattern.geometry.height}${pendantText}${fringeText}, ${currentPattern.beadCount} активних, ${currentPattern.legend.length} кольорів`;
         elements.legend.innerHTML = "";
         elements.legend.className = "legend-list";
 

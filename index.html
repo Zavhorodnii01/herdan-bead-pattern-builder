@@ -1237,6 +1237,42 @@
         };
       }
 
+      function stretchDetectedFringeToLastRow(active, width, height, bodyHeight) {
+        const firstFringeRow = clampInteger(bodyHeight, 0, height);
+        if (firstFringeRow >= height) return active;
+
+        let lastActiveRow = -1;
+        for (let y = height - 1; y >= firstFringeRow; y -= 1) {
+          let rowHasBead = false;
+          for (let x = 0; x < width; x += 1) {
+            if (active[y * width + x]) {
+              rowHasBead = true;
+              break;
+            }
+          }
+          if (rowHasBead) {
+            lastActiveRow = y;
+            break;
+          }
+        }
+
+        // A single noisy row is not enough evidence for a hanging fringe.
+        // Otherwise, fit only the detected lower strands to the requested
+        // fringe depth. Rows 1..bodyHeight remain pixel-for-pixel unchanged.
+        if (lastActiveRow <= firstFringeRow || lastActiveRow === height - 1) return active;
+
+        const fitted = active.slice();
+        fitted.fill(0, firstFringeRow * width);
+        const targetSpan = Math.max(1, height - 1 - firstFringeRow);
+        const sourceSpan = lastActiveRow - firstFringeRow;
+        for (let y = firstFringeRow; y < height; y += 1) {
+          const sourceY = firstFringeRow + Math.round(((y - firstFringeRow) / targetSpan) * sourceSpan);
+          const sourceStart = sourceY * width;
+          fitted.set(active.subarray(sourceStart, sourceStart + width), y * width);
+        }
+        return fitted;
+      }
+
       function buildDetectedShapeCells(shape, width, height, offsetMode) {
         const sourceWidth = shape.analysisWidth;
         const stride = sourceWidth + 1;
@@ -1268,6 +1304,10 @@
           }
         }
 
+        const fittedActive = shape.extraRows > 0
+          ? stretchDetectedFringeToLastRow(active, width, height, shape.targetHeight)
+          : active;
+
         // Fill only holes enclosed by the beadwork. The open space between the
         // two upper strips remains connected to the canvas edge and stays empty.
         const outside = new Uint8Array(active.length);
@@ -1275,7 +1315,7 @@
         const enqueue = (x, y) => {
           if (x < 0 || x >= width || y < 0 || y >= height) return;
           const index = y * width + x;
-          if (active[index] || outside[index]) return;
+          if (fittedActive[index] || outside[index]) return;
           outside[index] = 1;
           queue.push(index);
         };
@@ -1308,7 +1348,7 @@
               row: y + 1,
               column: x + 1,
               offset: rowOffset,
-              active: Boolean(active[index] || !outside[index]),
+              active: Boolean(fittedActive[index] || !outside[index]),
             });
           }
         }
@@ -1494,10 +1534,11 @@
         const beadRy = Math.max(1.2, cellHeight * 0.46);
         const rowLabelWidth = 42;
         const columnLabelHeight = 32;
+        const bottomPadding = 4;
         const offsetPixels = cellWidth * 0.5;
         const hasOffsets = pattern.geometry.offsetMode !== "none";
         const width = rowLabelWidth + pattern.geometry.width * cellWidth + (hasOffsets ? offsetPixels : 0) + 18;
-        const height = columnLabelHeight + pattern.geometry.height * cellHeight + 18;
+        const height = columnLabelHeight + pattern.geometry.height * cellHeight + bottomPadding;
 
         canvas.width = width;
         canvas.height = height;

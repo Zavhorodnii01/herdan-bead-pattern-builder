@@ -897,6 +897,20 @@
         };
       }
 
+      function padTerminalCrop(bounds, imageHeight, pixelsPerRow) {
+        // The connected-component bounds stop at the first and last dark pixel.
+        // Cropping exactly there removes the outer half of the terminal beads.
+        // Keep half a source bead plus one antialiasing pixel above and below;
+        // horizontal calibration is deliberately unchanged, so 61 stays 61.
+        const padding = Math.max(2, Math.ceil(Math.max(0, Number(pixelsPerRow) || 0) / 2) + 1);
+        return {
+          left: bounds.left,
+          top: Math.max(0, bounds.top - padding),
+          right: bounds.right,
+          bottom: Math.min(imageHeight - 1, bounds.bottom + padding),
+        };
+      }
+
       function makeMaskIntegral(mask, width, height) {
         const stride = width + 1;
         const integral = new Uint32Array((height + 1) * stride);
@@ -929,20 +943,22 @@
 
         const safeTargetHeight = clampInteger(targetHeight, 8, 800);
         const safeAspectRatio = Math.max(0.35, Math.min(2.5, Number(cellAspectRatio) || (1.7 / 2.3)));
-        const crop = {
+        const detectedBounds = {
           left: bounds.left,
           top: bounds.top,
           right: bounds.right,
           bottom: bounds.bottom,
         };
-        const background = sampleCropBackgroundColor(data, width, height, crop);
+        const background = sampleCropBackgroundColor(data, width, height, detectedBounds);
         const mask = buildForegroundMask(data, width, height, background);
-        const pendantAnchor = findCentralPendantAnchor(mask, width, crop) || {
-          left: crop.left,
-          right: crop.right,
-          y: Math.round((crop.top + crop.bottom) / 2),
-          span: crop.right - crop.left + 1,
+        const pendantAnchor = findCentralPendantAnchor(mask, width, detectedBounds) || {
+          left: detectedBounds.left,
+          right: detectedBounds.right,
+          y: Math.round((detectedBounds.top + detectedBounds.bottom) / 2),
+          span: detectedBounds.right - detectedBounds.left + 1,
         };
+        const estimatedPixelsPerRow = (pendantAnchor.span / Math.max(1, calibrationWidth)) * safeAspectRatio;
+        const crop = padTerminalCrop(detectedBounds, height, estimatedPixelsPerRow);
         const cropWidth = crop.right - crop.left + 1;
         const cropHeight = crop.bottom - crop.top + 1;
         const detectedGrid = calculateDetectedGrid({

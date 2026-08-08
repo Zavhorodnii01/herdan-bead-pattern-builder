@@ -28,9 +28,11 @@ vm.runInNewContext(
    ${extractFunction("findCentralPendantAnchor")};
    ${extractFunction("clampInteger")};
    ${extractFunction("calculateDetectedGrid")};
+   ${extractFunction("padTerminalCrop")};
    ${extractFunction("stretchDetectedFringeToLastRow")};
    this.findCentralPendantAnchor = findCentralPendantAnchor;
    this.calculateDetectedGrid = calculateDetectedGrid;
+   this.padTerminalCrop = padTerminalCrop;
    this.stretchDetectedFringeToLastRow = stretchDetectedFringeToLastRow;`,
   geometrySandbox,
 );
@@ -118,6 +120,17 @@ const bodyOnlyGrid = geometrySandbox.calculateDetectedGrid({
 assert.equal(bodyOnlyGrid.gridHeight, 170, "Setting the fringe to zero must keep an exact 170-row body");
 assert.equal(bodyOnlyGrid.fringeRows, 0, "No fringe rows may be added when the field is zero");
 
+const paddedTerminalCrop = geometrySandbox.padTerminalCrop(
+  { left: 20, top: 10, right: 80, bottom: 90 },
+  100,
+  6,
+);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(paddedTerminalCrop)),
+  { left: 20, top: 6, right: 80, bottom: 94 },
+  "The source crop must preserve a complete half-bead around both terminal rows without changing width",
+);
+
 // Thin, detached final beads can be missed by the area threshold even though
 // the user requested a 45-row fringe. Keep the woven body unchanged and fit
 // only the detected fringe to the final requested row.
@@ -151,6 +164,7 @@ assert.match(html, /context\.ellipse\(/, "Generated preview cells must look like
 assert.doesNotMatch(extractFunction("drawGrid"), /ellipsePath\(/, "PDF cells must stay square, not oval");
 assert.match(html, /filledStrokedRect\(/, "PDF cells must be filled, bordered squares");
 assert.match(html, /sampleCropBackgroundColor\(/, "The silhouette mask must use the detected pattern page background");
+assert.match(extractFunction("detectTwinStripGeometry"), /padTerminalCrop\(/, "Detected top and bottom beads must receive terminal crop padding");
 assert.match(extractFunction("drawPattern"), /bottomPadding = 4/, "The preview must not add a large white strip below the last row");
 
 console.log("Herdan extraction and central 61 × body 170 + fringe 45 regression checks passed.");

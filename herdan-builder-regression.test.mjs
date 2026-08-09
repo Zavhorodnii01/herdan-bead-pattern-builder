@@ -31,11 +31,13 @@ vm.runInNewContext(
    ${extractFunction("padTerminalCrop")};
    ${extractFunction("isDetectedCellActive")};
    ${extractFunction("fitDetectedShapeToGrid")};
+   ${extractFunction("sharpenDetectedTerminalTips")};
    this.findCentralPendantAnchor = findCentralPendantAnchor;
    this.calculateDetectedGrid = calculateDetectedGrid;
    this.padTerminalCrop = padTerminalCrop;
    this.isDetectedCellActive = isDetectedCellActive;
-   this.fitDetectedShapeToGrid = fitDetectedShapeToGrid;`,
+   this.fitDetectedShapeToGrid = fitDetectedShapeToGrid;
+   this.sharpenDetectedTerminalTips = sharpenDetectedTerminalTips;`,
   geometrySandbox,
 );
 
@@ -140,6 +142,23 @@ insetShape[7 * shapeWidth + 2] = 1;
 const fittedShape = geometrySandbox.fitDetectedShapeToGrid(insetShape, shapeWidth, shapeHeight);
 assert.equal(fittedShape[2], 1, "The upper terminal bead must reach the first requested row");
 assert.equal(fittedShape[(shapeHeight - 1) * shapeWidth + 2], 1, "The lower terminal bead must reach the final requested row");
+
+const terminalWidth = 21;
+const terminalHeight = 14;
+const bluntTerminals = new Uint8Array(terminalWidth * terminalHeight);
+for (let y = 0; y < 8; y += 1) {
+  for (let x = 2; x <= 8; x += 1) bluntTerminals[y * terminalWidth + x] = 1;
+  for (let x = 12; x <= 18; x += 1) bluntTerminals[y * terminalWidth + x] = 1;
+}
+for (let y = 8; y < terminalHeight; y += 1) {
+  for (let x = 7; x <= 13; x += 1) bluntTerminals[y * terminalWidth + x] = 1;
+}
+const sharpTerminals = geometrySandbox.sharpenDetectedTerminalTips(bluntTerminals, terminalWidth, terminalHeight);
+const activeXs = (row) => Array.from({ length: terminalWidth }, (_, x) => x)
+  .filter((x) => sharpTerminals[row * terminalWidth + x]);
+assert.deepEqual(activeXs(0), [5, 15], "Each upper strap must begin with exactly one bead");
+assert.deepEqual(activeXs(1), [4, 5, 6, 14, 15, 16], "Upper tips must widen as a bead-by-bead staircase");
+assert.deepEqual(activeXs(terminalHeight - 1), [10], "The lower ending must finish with exactly one central bead");
 
 assert.doesNotMatch(html, /fringeLengthInput/, "There must not be a second height field that silently adds rows");
 assert.match(html, /heightInput[^]*value="245"/, "The verified complete height for this herdan must default to 245");

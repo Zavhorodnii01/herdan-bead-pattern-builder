@@ -1278,6 +1278,65 @@
         return fitted;
       }
 
+      function sharpenDetectedTerminalTips(active, width, height) {
+        const terminalDepth = Math.max(1, Math.min(6, Math.floor(height / 2)));
+        const probeDepth = Math.max(terminalDepth, Math.min(height - terminalDepth, terminalDepth * 2));
+        const half = width / 2;
+        let leftSum = 0;
+        let leftCount = 0;
+        let rightSum = 0;
+        let rightCount = 0;
+
+        for (let y = 0; y < probeDepth; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            if (!active[y * width + x]) continue;
+            if (x < half) {
+              leftSum += x;
+              leftCount += 1;
+            } else {
+              rightSum += x;
+              rightCount += 1;
+            }
+          }
+        }
+
+        const leftCenter = leftCount ? Math.round(leftSum / leftCount) : Math.floor(width * 0.25);
+        const rightCenter = rightCount ? Math.round(rightSum / rightCount) : Math.ceil(width * 0.75) - 1;
+        const maxTopHalfWidth = Math.max(0, Math.floor((rightCenter - leftCenter - 2) / 2));
+        const sharpened = active.slice();
+
+        // Woven strap tips start with one bead each, then gain one bead on both
+        // sides per row: 1, 3, 5, 7... This removes the photographed flat caps.
+        for (let y = 0; y < terminalDepth; y += 1) {
+          sharpened.fill(0, y * width, (y + 1) * width);
+          const rowHalfWidth = Math.min(y, maxTopHalfWidth);
+          for (const center of [leftCenter, rightCenter]) {
+            for (let x = center - rowHalfWidth; x <= center + rowHalfWidth; x += 1) {
+              if (x >= 0 && x < width) sharpened[y * width + x] = 1;
+            }
+          }
+        }
+
+        // The final hanging point follows the inverse staircase and finishes
+        // with one bead in the horizontal centre of the requested grid.
+        const bottomCenter = Math.round((width - 1) / 2);
+        for (let index = 0; index < terminalDepth; index += 1) {
+          const y = height - terminalDepth + index;
+          const rowHalfWidth = terminalDepth - index - 1;
+          let kept = 0;
+          for (let x = 0; x < width; x += 1) {
+            if (Math.abs(x - bottomCenter) > rowHalfWidth) {
+              sharpened[y * width + x] = 0;
+            } else if (sharpened[y * width + x]) {
+              kept += 1;
+            }
+          }
+          if (!kept) sharpened[y * width + bottomCenter] = 1;
+        }
+
+        return sharpened;
+      }
+
       function buildDetectedShapeCells(shape, width, height, offsetMode) {
         const sourceWidth = shape.analysisWidth;
         const stride = sourceWidth + 1;
@@ -1309,7 +1368,11 @@
           }
         }
 
-        const fittedActive = fitDetectedShapeToGrid(active, width, height);
+        const fittedActive = sharpenDetectedTerminalTips(
+          fitDetectedShapeToGrid(active, width, height),
+          width,
+          height,
+        );
 
         // Fill only holes enclosed by the beadwork. The open space between the
         // two upper strips remains connected to the canvas edge and stays empty.

@@ -29,11 +29,13 @@ vm.runInNewContext(
    ${extractFunction("clampInteger")};
    ${extractFunction("calculateDetectedGrid")};
    ${extractFunction("padTerminalCrop")};
-   ${extractFunction("stretchDetectedFringeToLastRow")};
+   ${extractFunction("isDetectedCellActive")};
+   ${extractFunction("fitDetectedShapeToGrid")};
    this.findCentralPendantAnchor = findCentralPendantAnchor;
    this.calculateDetectedGrid = calculateDetectedGrid;
    this.padTerminalCrop = padTerminalCrop;
-   this.stretchDetectedFringeToLastRow = stretchDetectedFringeToLastRow;`,
+   this.isDetectedCellActive = isDetectedCellActive;
+   this.fitDetectedShapeToGrid = fitDetectedShapeToGrid;`,
   geometrySandbox,
 );
 
@@ -88,8 +90,7 @@ assert.ok(pendantAnchor.y >= 70 && pendantAnchor.y <= 129, "The calibration row 
 
 const detectedGrid = geometrySandbox.calculateDetectedGrid({
   calibrationWidth: 61,
-  bodyHeight: 170,
-  fringeLength: 45,
+  totalHeight: 170,
   cropWidth: 75,
   cropHeight: 215,
   pendantSpan: 61,
@@ -98,27 +99,24 @@ const detectedGrid = geometrySandbox.calculateDetectedGrid({
 assert.deepEqual(
   JSON.parse(JSON.stringify(detectedGrid)),
   {
-    gridWidth: 75,
-    gridHeight: 215,
-    bodyHeight: 170,
-    fringeRows: 45,
+    gridWidth: 61,
+    gridHeight: 170,
+    totalHeight: 170,
     naturalGridHeight: 215,
     pixelsPerRow: 1,
   },
-  "The 170-row body and 45-bead fringe must remain separate",
+  "The entered height must be the exact total height, regardless of the source image's natural height",
 );
 
-const bodyOnlyGrid = geometrySandbox.calculateDetectedGrid({
+const arbitraryHeightGrid = geometrySandbox.calculateDetectedGrid({
   calibrationWidth: 61,
-  bodyHeight: 170,
-  fringeLength: 0,
+  totalHeight: 193,
   cropWidth: 61,
   cropHeight: 170,
   pendantSpan: 61,
   cellAspectRatio: 1,
 });
-assert.equal(bodyOnlyGrid.gridHeight, 170, "Setting the fringe to zero must keep an exact 170-row body");
-assert.equal(bodyOnlyGrid.fringeRows, 0, "No fringe rows may be added when the field is zero");
+assert.equal(arbitraryHeightGrid.gridHeight, 193, "The program must accept any requested complete height, not assume 169 or 170");
 
 const paddedTerminalCrop = geometrySandbox.padTerminalCrop(
   { left: 20, top: 10, right: 80, bottom: 90 },
@@ -131,34 +129,21 @@ assert.deepEqual(
   "The source crop must preserve a complete half-bead around both terminal rows without changing width",
 );
 
-// Thin, detached final beads can be missed by the area threshold even though
-// the user requested a 45-row fringe. Keep the woven body unchanged and fit
-// only the detected fringe to the final requested row.
-const fringeWidth = 5;
-const fringeHeight = 10;
-const fringeBodyHeight = 6;
-const shortFringe = new Uint8Array(fringeWidth * fringeHeight);
-shortFringe[5 * fringeWidth + 2] = 1; // final body row
-shortFringe[6 * fringeWidth + 1] = 1;
-shortFringe[6 * fringeWidth + 2] = 1;
-shortFringe[6 * fringeWidth + 3] = 1;
-shortFringe[7 * fringeWidth + 2] = 1; // detected tip stops two rows early
-const fittedFringe = geometrySandbox.stretchDetectedFringeToLastRow(
-  shortFringe,
-  fringeWidth,
-  fringeHeight,
-  fringeBodyHeight,
-);
-assert.equal(fittedFringe[9 * fringeWidth + 2], 1, "The longest fringe strand must reach the final grid row");
-assert.deepEqual(
-  Array.from(fittedFringe.slice(0, fringeBodyHeight * fringeWidth)),
-  Array.from(shortFringe.slice(0, fringeBodyHeight * fringeWidth)),
-  "Fitting the fringe must not stretch or lower the 170-row woven body",
-);
+assert.equal(geometrySandbox.isDetectedCellActive(5, 100), false, "A tiny edge overlap must not widen a pointed tip");
+assert.equal(geometrySandbox.isDetectedCellActive(20, 100), true, "A real bead cell must remain active");
 
-assert.match(html, /fringeLengthInput[^]*value="45"/, "The verified 45-bead fringe must be the default");
-assert.match(html, /Максимальна ширина центрального кулона/, "The UI must explain where width 61 is measured");
-assert.match(html, /Довжина тканої основи/, "The UI must separate the body height from the fringe");
+const shapeWidth = 5;
+const shapeHeight = 10;
+const insetShape = new Uint8Array(shapeWidth * shapeHeight);
+insetShape[2 * shapeWidth + 2] = 1;
+insetShape[7 * shapeWidth + 2] = 1;
+const fittedShape = geometrySandbox.fitDetectedShapeToGrid(insetShape, shapeWidth, shapeHeight);
+assert.equal(fittedShape[2], 1, "The upper terminal bead must reach the first requested row");
+assert.equal(fittedShape[(shapeHeight - 1) * shapeWidth + 2], 1, "The lower terminal bead must reach the final requested row");
+
+assert.doesNotMatch(html, /fringeLengthInput/, "There must not be a second height field that silently adds rows");
+assert.match(html, /Ширина схеми \(точна кількість бісеринок\)/, "The UI must state that width is exact");
+assert.match(html, /Висота всієї схеми/, "The UI must state that height covers the complete scheme");
 assert.doesNotMatch(html, /for \(let candidateWidth = start;/, "Width must not be silently expanded during calibration");
 assert.match(html, /context\.ellipse\(/, "Generated preview cells must look like oval beads");
 assert.doesNotMatch(extractFunction("drawGrid"), /ellipsePath\(/, "PDF cells must stay square, not oval");
@@ -167,4 +152,4 @@ assert.match(html, /sampleCropBackgroundColor\(/, "The silhouette mask must use 
 assert.match(extractFunction("detectTwinStripGeometry"), /padTerminalCrop\(/, "Detected top and bottom beads must receive terminal crop padding");
 assert.match(extractFunction("drawPattern"), /bottomPadding = 4/, "The preview must not add a large white strip below the last row");
 
-console.log("Herdan extraction and central 61 × body 170 + fringe 45 regression checks passed.");
+console.log("Herdan extraction, exact total height, and sharp terminal-edge regression checks passed.");

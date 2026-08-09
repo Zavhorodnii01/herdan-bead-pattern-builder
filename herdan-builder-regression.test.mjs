@@ -32,12 +32,14 @@ vm.runInNewContext(
    ${extractFunction("isDetectedCellActive")};
    ${extractFunction("fitDetectedShapeToGrid")};
    ${extractFunction("sharpenDetectedTerminalTips")};
+   ${extractFunction("findOutsideBackground")};
    this.findCentralPendantAnchor = findCentralPendantAnchor;
    this.calculateDetectedGrid = calculateDetectedGrid;
    this.padTerminalCrop = padTerminalCrop;
    this.isDetectedCellActive = isDetectedCellActive;
    this.fitDetectedShapeToGrid = fitDetectedShapeToGrid;
-   this.sharpenDetectedTerminalTips = sharpenDetectedTerminalTips;`,
+   this.sharpenDetectedTerminalTips = sharpenDetectedTerminalTips;
+   this.findOutsideBackground = findOutsideBackground;`,
   geometrySandbox,
 );
 
@@ -159,6 +161,17 @@ const activeXs = (row) => Array.from({ length: terminalWidth }, (_, x) => x)
 assert.deepEqual(activeXs(0), [5, 15], "Each upper strap must begin with exactly one bead");
 assert.deepEqual(activeXs(1), [4, 5, 6, 14, 15, 16], "Upper tips must widen as a bead-by-bead staircase");
 assert.deepEqual(activeXs(terminalHeight - 1), [10], "The lower ending must finish with exactly one central bead");
+
+// The centre is connected to every corner only diagonally. Four-direction
+// flood fill incorrectly calls it an enclosed hole and turns it into a white
+// bead; eight-direction background connectivity must keep it outside.
+const diagonalRing = new Uint8Array([
+  0, 1, 0,
+  1, 0, 1,
+  0, 1, 0,
+]);
+const diagonalOutside = geometrySandbox.findOutsideBackground(diagonalRing, 3, 3);
+assert.equal(diagonalOutside[4], 1, "Diagonal exterior gaps must remain background, not white halo beads");
 
 assert.doesNotMatch(html, /fringeLengthInput/, "There must not be a second height field that silently adds rows");
 assert.match(html, /heightInput[^]*value="245"/, "The verified complete height for this herdan must default to 245");

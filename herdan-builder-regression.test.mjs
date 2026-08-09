@@ -142,7 +142,9 @@ assert.equal(fittedShape[2], 1, "The upper terminal bead must reach the first re
 assert.equal(fittedShape[(shapeHeight - 1) * shapeWidth + 2], 1, "The lower terminal bead must reach the final requested row");
 
 assert.doesNotMatch(html, /fringeLengthInput/, "There must not be a second height field that silently adds rows");
+assert.match(html, /heightInput[^]*value="245"/, "The verified complete height for this herdan must default to 245");
 assert.match(html, /Ширина схеми \(точна кількість бісеринок\)/, "The UI must state that width is exact");
+assert.match(html, /widthInput[^]*value="61"/, "The verified width must remain 61");
 assert.match(html, /Висота всієї схеми/, "The UI must state that height covers the complete scheme");
 assert.doesNotMatch(html, /for \(let candidateWidth = start;/, "Width must not be silently expanded during calibration");
 assert.match(html, /context\.ellipse\(/, "Generated preview cells must look like oval beads");
